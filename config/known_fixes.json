@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "_note": "Empty on purpose: no reproduced error has been recorded yet. Fixes enter as pending and become verified only after a passing re-run (scripts/mistakes.py promote).",
+  "fixes": []
+}
