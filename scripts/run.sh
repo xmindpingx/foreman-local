@@ -83,7 +83,7 @@ if [ "$MODE" = auto ]; then
 ## Files: one line per real file path the build will create, each with one sentence on what it contains. Include package.json, tsconfig.json, server/package.json and server/test/e2e.sh, and every screen, server route, database file and test file the six features need.
 ## Steps: numbered, in build order. Each step names the exact files it creates and the exact command to run afterwards. Include a step that runs 'npm view expo version' and uses the real answer.
 ## Tests: one entry for each of these gate names: $GATES. For each, give the command from the task's checks map and the files that must exist for it to pass.
-Write only real content from this task. No placeholder names, no ellipses, no TODO. Do not write product code. Do not ask questions. Do not summarise anything else. Write the file with the write tool, then stop."
+The app.json must list platforms ["ios","android","web"] (Expo export fails with 'No platforms are configured' otherwise). Write only real content from this task. Never run npm config commands or edit any file outside this run folder. No placeholder names, no ellipses, no TODO. Do not write product code. Do not ask questions. Do not summarise anything else. Write the file with the write tool, then stop."
   for plan_try in 1 2 3; do
     echo "phase 1: plan (try $plan_try)"
     opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \
@@ -116,7 +116,7 @@ for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
 It currently fails with:
 $TAIL
 
-Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. Do not ask questions. Do not write a summary or a Next Actions list; stop when the command exits 0."
+Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. Do not ask questions. Never run npm config commands or edit any file outside this run folder. Do not write a summary or a Next Actions list; stop when the command exits 0."
         echo "  [$GNAME] try $try"
         (cd "$RUN_DIR" && timeout 1500 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$GMSG" < /dev/null) \
           > "$RUN_DIR/gate-$GNAME-try$try.log" 2>&1 || true
