@@ -221,6 +221,7 @@ PY4
   }
   ensure_locks() {
     fix_json  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
+    python3 "$ROOT/scripts/norm_server.py" "$RUN_DIR" 2>/dev/null || true  # unescape literal \n server files, .cjs/.mjs tests -> .js
     python3 - "$RUN_DIR" <<'PY5'
 import json, pathlib, shutil, sys
 r = pathlib.Path(sys.argv[1]); f = r / "package.json"; good = r / ".pkg-good.json"
