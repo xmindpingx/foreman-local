@@ -2,7 +2,7 @@
 name: foreman-local
 description: Overnight autonomous local-coding foreman for ForeRunLocal. Uses local FM models (fm-architect/fm-coder/fm-vision) on the RX 6800. Runs zero-pause build tasks, enforces jury/verification, ends with clickable Next Actions.
 mode: primary
-model: ollama/fm-architect
+model: ollama/FM_architect
 temperature: 0.15
 tools:
   allow:

@@ -8,17 +8,17 @@
         "baseURL": "http://127.0.0.1:11434/v1"
       },
       "models": {
-        "fm-architect": {
+        "FM_architect": {
           "name": "Architect / Orchestrator (14B)",
           "tools": true,
           "limit": { "context": 24576, "output": 16384 }
         },
-        "fm-coder": {
+        "FM_coder": {
           "name": "Coder (Qwen2.5-Coder 14B)",
           "tools": true,
           "limit": { "context": 24576, "output": 16384 }
         },
-        "fm-vision": {
+        "FM_VISION": {
           "name": "Vision Auditor (Qwen2.5-VL 7B)",
           "tools": true,
           "attachment": true,
@@ -29,15 +29,15 @@
   },
   "agent": {
     "plan": {
-      "model": "ollama/fm-architect",
+      "model": "ollama/FM_architect",
       "description": "Plans architecture, orchestrates steps, never edits without approval"
     },
     "build": {
-      "model": "ollama/fm-coder",
+      "model": "ollama/FM_coder",
       "description": "Executes verified tool calls and writes complete code"
     },
     "vision": {
-      "model": "ollama/fm-vision",
+      "model": "ollama/FM_VISION",
       "mode": "subagent",
       "description": "Analyzes screenshots, UI renders, and documents"
     }
