@@ -40,28 +40,28 @@
     <h2>Wizard: New Overnight Task</h2>
     <div class="step">
       <h3>Step 1 — Task basics</h3>
-      <label>Task slug<input id="f-slug" placeholder="demo-task"></label>
-      <label>Goal<input id="f-goal" placeholder="One-line outcome..."></label>
+      <label for="f-slug">Task slug <span class="hint">Short lowercase identifier, used in logs and decisions (e.g. todo-smoke).</span><input id="f-slug" placeholder="demo-task"></label>
+      <label for="f-goal">Goal <span class="hint">One-line, specific, testable outcome the task must achieve.</span><input id="f-goal" placeholder="One-line outcome..."></label>
     </div>
     <div class="step">
       <h3>Step 2 — Constraints & acceptance criteria</h3>
-      <div>Constraints (one per line)<textarea id="f-constraints" rows="3"></textarea></div>
-      <div>Acceptance criteria (one per line)<textarea id="f-criteria" rows="3"></textarea></div>
+      <div><label for="f-constraints">Constraints <span class="hint">One per line — what must NOT be done or must be respected.</span><textarea id="f-constraints" rows="3"></textarea></label></div>
+      <div><label for="f-criteria">Acceptance criteria <span class="hint">One per line — how success is verified.</span><textarea id="f-criteria" rows="3"></textarea></label></div>
     </div>
     <div class="step">
-      <h3>Step 3 — Context files (one per line)</h3>
-      <input id="f-context" placeholder="/path/to/file.py">
+      <h3>Step 3 — Context files</h3>
+      <div><label for="f-context">Context files <span class="hint">One per line — repo files the agent may read.</span><input id="f-context" placeholder="/path/to/file.py"></label></div>
     </div>
     <div class="step">
       <h3>Step 4 — Execution defaults</h3>
-      <label>Build command<input id="f-build" placeholder="npm run build"></label>
-      <label>Lint command<input id="f-lint" placeholder="npm run lint"></label>
-      <label>Test command<input id="f-test" placeholder="npm test"></label>
-      <label>Max fix attempts (1-10)<input id="f-attempts" type="number" min="1" max="10" value="3"></label>
-      <label>Cloud escalation on stuck (yes/no)<input id="f-cloud" value="yes"></label>
-      <label>Vision audit on (yes/no)<input id="f-vision" value="yes"></label>
-      <label>Overnight autonomy zero-pause (yes/no)<input id="f-autonomy" value="yes"></label>
-      <label>Target branch<input id="f-branch" value="main"></label>
+      <label for="f-build">Build command <span class="hint">Shell command proving the build works (e.g. python3 -m py_compile x.py). Empty if N/A.</span><input id="f-build" placeholder="npm run build"></label>
+      <label for="f-lint">Lint command <span class="hint">Shell command for linting. Empty if N/A.</span><input id="f-lint" placeholder="npm run lint"></label>
+      <label for="f-test">Test command <span class="hint">Shell command that runs the test suite — required for the jury verdict.</span><input id="f-test" placeholder="npm test"></label>
+      <label for="f-attempts">Max fix attempts (1-10) <span class="hint">Jury fix-loop cap per failed check.</span><input id="f-attempts" type="number" min="1" max="10" value="3"></label>
+      <label for="f-cloud">Cloud escalation on stuck <span class="hint">Yes/No — OFF for local-only testing.</span><input id="f-cloud" value="no"></label>
+      <label for="f-vision">Vision audit <span class="hint">Yes/No — on only when screenshots/UI work is expected.</span><input id="f-vision" value="yes"></label>
+      <label for="f-autonomy">Overnight autonomy zero-pause <span class="hint">Yes/No — agent must never stop to ask.</span><input id="f-autonomy" value="yes"></label>
+      <label for="f-branch">Target branch <span class="hint">Git branch for the overnight commit.</span><input id="f-branch" value="main"></label>
     </div>
     <div class="step">
       <h3>Step 5 — Model routing (auto)</h3>

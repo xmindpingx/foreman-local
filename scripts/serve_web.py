@@ -104,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
                 "lint": body.get("lint") or "",
                 "test": body.get("test") or "",
                 "max_fix_attempts": int(body.get("max_fix_attempts") or 3),
-                "cloud_escalation": bool(body.get("cloud_escalation", True)),
+                "cloud_escalation": bool(body.get("cloud_escalation", False)),
                 "vision_audit": bool(body.get("vision_audit", True)),
                 "overnight_autonomy": bool(body.get("overnight_autonomy", True)),
                 "target_branch": body.get("target_branch") or "main",
