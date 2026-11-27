@@ -60,6 +60,9 @@ def api_state():
 def phase_of(task, verdict):
     if not task or not task.get("task"):
         return {"name": "Idle", "idx": 0, "sub": "Awaiting task"}
+    # A verdict only counts for the task it was issued for (a stale verdict from an earlier task must not show).
+    if verdict and verdict.get("task") != task.get("task"):
+        verdict = None
     if verdict and verdict.get("verdict") == "PASS":
         return {"name": "Done", "idx": 4, "sub": "Jury PASS"}
     if verdict and verdict.get("verdict") == "FAIL":
