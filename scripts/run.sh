@@ -111,6 +111,9 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
     if not f.is_file():
         continue
     t = f.read_text()
+    if not t.strip() and rel == "server/package.json":
+        f.write_text('{"name": "server", "version": "1.0.0", "private": true, "main": "index.js", "scripts": {"test": "node --test test"}, "dependencies": {}}\n')
+        continue
     try:
         json.loads(t)
         continue
