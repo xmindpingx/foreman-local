@@ -25,7 +25,10 @@ class OverrideTests(unittest.TestCase):
 
     def test_defaults_all_on(self):
         values = ao.effective_values()
-        self.assertTrue(all(values.values()))
+        for on in ("lock_providers_to_ollama", "block_plugin_model_rescue", "pin_hidden_agents_local",
+                   "register_foreman_local", "block_autocorrect_plugin"):
+            self.assertTrue(values[on], on)
+        self.assertFalse(values["block_opencode_snip_plugin"])
 
     def test_required_forced_on_even_if_live_says_off(self):
         (self.tmp / "overrides.json").write_text(json.dumps({"overrides": {"pin_hidden_agents_local": False}}))

@@ -55,6 +55,46 @@ def _foreman_local():
                                          "prompt": body}}}
 
 
+def _plugin_block(resource):
+    """Deny loading one global OpenCode plugin for ForeManLocal runs (policy plugin.use on its resource)."""
+    def patch():
+        return {"policies": [{"action": "plugin.use", "resource": resource, "effect": "deny"}]}
+    return patch
+
+
+_GLOBAL_PLUGIN_BLOCKS = [
+    ("block_autocorrect_plugin", "Block autocorrect prompt rewriter",
+     "Autocorrect rewrites every prompt through qwen2.5:3b on the main Ollama server, which evicts the coder model. It can also change the task text. Blocked by default for ForeManLocal.",
+     "/home/dad/.config/opencode/plugins/autocorrect.ts", True),
+    ("block_subagent_reporter_plugin", "Block subagent-reporter plugin",
+     "Global reporter plugin. Left on by default.",
+     "/home/dad/.config/opencode/plugins/subagent-reporter.ts", False),
+    ("block_gpu_lease_stub_plugin", "Block gpu-lease plugin (inert stub)",
+     "Global gpu-lease plugin. The GPU lock itself is GOD_MODE/tools/gpu_lock.py. Left on by default.",
+     "/home/dad/.config/opencode/plugins/gpu-lease.ts", False),
+    ("block_opencode_snip_plugin", "Block opencode-snip plugin",
+     "Third-party npm plugin loaded globally. Left on by default. Policy resource is its npm id; unverified.",
+     "opencode-snip@3.0.1", False),
+    ("block_opencode_handoff_plugin", "Block opencode-handoff plugin",
+     "Third-party npm plugin loaded globally. Left on by default. Policy resource is its npm id; unverified.",
+     "opencode-handoff@0.7.0", False),
+    ("block_tokenscope_plugin", "Block tokenscope plugin",
+     "Third-party npm plugin loaded globally. Left on by default. Policy resource is its npm id; unverified.",
+     "@ramtinj95/opencode-tokenscope@2.1.0", False),
+    ("block_context7_plugin", "Block context7 plugin",
+     "Third-party npm plugin loaded globally. Left on by default. Policy resource is its npm id; unverified.",
+     "@upstash/context7-opencode@latest", False),
+    ("block_agent_memory_plugin", "Block agent-memory plugin",
+     "Third-party npm plugin loaded globally. Left on by default. Policy resource is its npm id; unverified.",
+     "opencode-agent-memory", False),
+]
+_PLUGIN_ENTRIES = [
+    {"id": pid, "label": label, "description": desc, "type": "checkbox", "required": False,
+     "default": default, "patch": _plugin_block(resource)}
+    for pid, label, desc, resource, default in _GLOBAL_PLUGIN_BLOCKS
+]
+
+
 REGISTRY = [
     {"id": "lock_providers_to_ollama", "label": "Lock providers to Ollama",
      "description": "Only the ollama provider may be used. Every other provider is denied.",
@@ -69,6 +109,7 @@ REGISTRY = [
      "description": "Adds foreman-local to the config, with the prompt from .opencode/agents/foreman-local.md.",
      "type": "checkbox", "required": True, "patch": _foreman_local},
 ]
+REGISTRY.extend(_PLUGIN_ENTRIES)
 BY_ID = {entry["id"]: entry for entry in REGISTRY}
 
 
