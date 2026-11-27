@@ -15,5 +15,6 @@ u=d.get("usage",{})
 c=u.get("completion_tokens",0); t=u.get("total_tokens",0); p=u.get("prompt_tokens",0)
 print("completion_tokens:",c,"total_tokens:",t,"prompt_tokens:",p)
 PY
+python3 "$(dirname "$0")/evidence.py" record-benchmark "$M" /tmp/opencode_bench_out.json
 echo "VRAM state:"
 ollama ps

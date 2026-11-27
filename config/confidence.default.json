@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "_note": "Thresholds are starting values chosen by the builder, not measured. Change them after real runs.",
+  "window_days": 30,
+  "high_min_verdicts": 3,
+  "high_min_tasks": 2,
+  "models": ["FM_architect", "FM_coder", "FM_VISION", "FM_compact"]
+}
