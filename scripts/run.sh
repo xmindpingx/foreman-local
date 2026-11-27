@@ -132,6 +132,20 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
         f.write_text(fixed)
 PY
   }
+  fix_main() {  # root main must resolve for expo; the agent leaves npm's default index.js behind
+    python3 - "$RUN_DIR" <<'PY2'
+import json, pathlib, sys
+r = pathlib.Path(sys.argv[1]); f = r / "package.json"
+try:
+    d = json.loads(f.read_text())
+except Exception:
+    sys.exit(0)
+m = d.get("main")
+if (not m or not (r / m).exists()) and "expo" in d.get("dependencies", {}):
+    d["main"] = "node_modules/expo/AppEntry.js"
+    f.write_text(json.dumps(d, indent=2) + "\n")
+PY2
+  }
   ensure_locks() {
     fix_json  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
     local d
@@ -163,6 +177,7 @@ PY
       (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 EXPO_OFFLINE=1 timeout 1200 sh -c 'npm install --no-audit --no-fund && npx expo install react react-dom react-native react-native-web jest jest-expo' < /dev/null) \
         > "$RUN_DIR/repair-deps.log" 2>&1 || true
     fi
+    fix_main
   }
   run_gate() {  # prints nothing; writes output to $RUN_DIR/gate.out; returns the command's exit code
     ensure_locks
