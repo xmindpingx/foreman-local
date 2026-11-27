@@ -138,6 +138,25 @@ PY
           > "$RUN_DIR/lock-$(basename "$d").log" 2>&1 || true
       fi
     done
+    # root install can fail on conflicting hand-pinned versions (ERESOLVE) that no retry fixes; repair once
+    if [ -f "$RUN_DIR/package.json" ] && [ ! -f "$RUN_DIR/package-lock.json" ] && [ ! -f "$RUN_DIR/.deps-repaired" ] && [ -n "$EXPO_VER" ]; then
+      touch "$RUN_DIR/.deps-repaired"
+      python3 - "$RUN_DIR" "$EXPO_VER" <<'PY'
+import json, pathlib, sys
+f = pathlib.Path(sys.argv[1]) / "package.json"
+try:
+    d = json.loads(f.read_text())
+except Exception:
+    sys.exit(0)
+for sec in ("dependencies", "devDependencies"):
+    for k in ("react", "react-native", "react-dom", "react-native-web", "jest", "jest-expo"):
+        d.get(sec, {}).pop(k, None)
+d.setdefault("dependencies", {})["expo"] = "^" + sys.argv[2]
+f.write_text(json.dumps(d, indent=2) + "\n")
+PY
+      (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 timeout 1200 sh -c 'npm install --no-audit --no-fund && npx expo install react react-dom react-native react-native-web jest jest-expo' < /dev/null) \
+        > "$RUN_DIR/repair-deps.log" 2>&1 || true
+    fi
   }
   run_gate() {  # prints nothing; writes output to $RUN_DIR/gate.out; returns the command's exit code
     ensure_locks
