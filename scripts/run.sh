@@ -115,7 +115,16 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
         f.write_text('{"name": "server", "version": "1.0.0", "private": true, "main": "index.js", "scripts": {"test": "node --test test"}, "dependencies": {}}\n')
         continue
     try:
-        json.loads(t)
+        d0 = json.loads(t)
+        if isinstance(d0, dict):  # node built-ins (node:test, fs, path...) are not npm packages; the agent lists them as dependencies and npm ci rejects the names
+            builtins = {"assert", "fs", "path", "http", "https", "crypto", "os", "util", "events", "stream", "url", "child_process", "buffer", "net", "zlib", "readline"}
+            chg = False
+            for sec in ("dependencies", "devDependencies"):
+                for k in [k for k in d0.get(sec, {}) if k.startswith("node:") or k in builtins]:
+                    d0[sec].pop(k)
+                    chg = True
+            if chg:
+                f.write_text(json.dumps(d0, indent=2) + "\n")
         continue
     except Exception:
         pass
