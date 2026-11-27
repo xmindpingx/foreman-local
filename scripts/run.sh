@@ -104,7 +104,7 @@ for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
   EXPO_VER="$(env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 60 npm view expo version 2>/dev/null | tail -n 1)"
   fix_json() {  # the agent's write tool sometimes leaves literal backslash-n instead of newlines; repair only when that makes it parse
     python3 - "$RUN_DIR" <<'PY'
-import json, pathlib, sys
+import json, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
 for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
     f = root / rel
@@ -126,6 +126,10 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
             continue
     except Exception:
         pass
+    names = [x.strip() for x in t.splitlines() if x.strip()]
+    if rel == "server/package.json" and names and all(re.fullmatch(r"(@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*", n) for n in names):  # the agent overwrote it with a bare package list: rebuild it with those as dependencies
+        f.write_text(json.dumps({"name": "server", "version": "1.0.0", "private": True, "main": "index.js", "scripts": {"test": "node --test test"}, "dependencies": {n: "latest" for n in names}}, indent=2) + "\n")
+        continue
     fixed = t.replace("\\n", "\n").replace('\\"', '"')
     ok = False
     for cand in (fixed, fixed.rstrip() + "}" * max(0, fixed.count("{") - fixed.count("}"))):
