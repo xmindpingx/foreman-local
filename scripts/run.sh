@@ -101,7 +101,17 @@ if [ "$MODE" = auto ]; then
 import json, sys
 for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
     print(name + "\t" + cmd.replace("\n", " "))' "$RUN_DIR/data/task.json" > "$GATE_LIST"
+  ensure_locks() {  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
+    local d
+    for d in "$RUN_DIR" "$RUN_DIR/server"; do
+      if [ -f "$d/package.json" ] && [ ! -f "$d/package-lock.json" ]; then
+        (cd "$d" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 600 npm install --no-audit --no-fund < /dev/null) \
+          > "$RUN_DIR/lock-$(basename "$d").log" 2>&1 || true
+      fi
+    done
+  }
   run_gate() {  # prints nothing; writes output to $RUN_DIR/gate.out; returns the command's exit code
+    ensure_locks
     (cd "$RUN_DIR" && timeout 900 bash -c "$1" < /dev/null) > "$RUN_DIR/gate.out" 2>&1
   }
   for round in 1 2; do
