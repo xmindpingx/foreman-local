@@ -79,19 +79,19 @@ if [ "$MODE" = auto ]; then
   # (scripts/check_plan.py) and sent back up to 2 times with the list of problems.
   PLAN_FILES="package.json tsconfig.json app.json server/package.json server/test/e2e.sh"
   GATES="$(python3 -c 'import json; print(" ".join(json.load(open("data/task.json"))["checks"]))')"
-  # The harness writes the fixed plan skeleton (Files and Tests come from the task spec). The architect only writes Steps.
-  python3 "$ROOT/scripts/plan_template.py" "$RUN_DIR/data/task.json" > "$RUN_DIR/data/plan.md"
-  PLAN_MSG="Open data/plan.md. It already has the sections '## Files' and '## Tests'. Replace the one line under '## Steps' (the line starting with <!--) with 8 to 15 numbered build steps for the spec in data/task.json. Each step names the exact files it creates or edits and the command to run after it. The first step must run 'npm view expo version' and use that real version. Create package.json first, then run 'npm install' to create package-lock.json before any 'npm ci' step, because npm ci fails without a lockfile. Keep every other line exactly as it is. Write the file with the edit tool, then stop. Do not ask questions. Do not write product code in this phase."
+  # The harness writes plan.md from a fixed skeleton. The architect writes only data/steps.md (numbered steps).
+  PLAN_MSG="Read data/task.json. Write data/steps.md containing only 8 to 15 numbered build steps for this spec. Each step names the exact files it creates or edits and the command to run after it. Step 1 must run 'npm view expo version' and use that real version. Step 2 creates package.json. Later steps run 'npm install' to create package-lock.json before any 'npm ci' step, because npm ci fails without a lockfile. Nothing else in the file. Write it with the write tool, then stop. Do not ask questions. Do not write product code in this phase. Do not write any other file."
   for plan_try in 1 2 3; do
     echo "phase 1: plan (try $plan_try)"
     opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \
       > "$RUN_DIR/plan-$plan_try.log" 2>&1 || true
+    python3 "$ROOT/scripts/plan_template.py" "$RUN_DIR/data/task.json" "$RUN_DIR/data/steps.md" > "$RUN_DIR/data/plan.md"
     if python3 "$ROOT/scripts/check_plan.py" "$RUN_DIR/data/plan.md" $PLAN_FILES $GATES > "$RUN_DIR/plan-check.txt" 2>&1; then
       echo "plan accepted"
       break
     fi
     echo "plan rejected:"; cat "$RUN_DIR/plan-check.txt"
-    PLAN_MSG="data/plan.md was rejected by the checker. Keep the template sections and fill only the Steps section. Fix these problems: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
+    PLAN_MSG="data/steps.md was rejected by the checker. Rewrite data/steps.md with only numbered steps. Fix these problems: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
   done
   # Phase 2: one gate at a time. For each gate in the task's checks map (in order): if the command already
   # passes, move on; otherwise tell the build agent ($BUILD_AGENT) to make only that gate pass, then re-run the

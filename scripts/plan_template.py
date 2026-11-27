@@ -1,28 +1,31 @@
 #!/usr/bin/env python3
-"""Fixed plan skeleton for an unattended run. The harness writes the Files and Tests sections from the
-task spec; the architect only fills the Steps section. This keeps the checker's requirements met by construction.
+"""Fixed plan skeleton for an unattended run. The harness writes the Files and Tests sections from the task
+spec. The architect writes only the numbered steps (data/steps.md); the harness puts them into the Steps section.
 
-Usage: plan_template.py <task.json>   (prints the skeleton to stdout)
+Usage: plan_template.py <task.json> [steps.md]   (prints the plan to stdout)
 """
 import json
 import sys
+from pathlib import Path
 
 FIXED_FILES = ["package.json", "tsconfig.json", "app.json", "server/package.json", "server/test/e2e.sh"]
-STEPS_MARKER = "<!-- architect: replace this line with numbered build steps; each step names the files it creates and the command to run after it -->"
+STEPS_MARKER = "<!-- architect: replace this line with numbered build steps -->"
 
 
-def render(task: dict) -> str:
+def render(task: dict, steps: str | None = None) -> str:
+    body = steps.strip() if steps and steps.strip() else STEPS_MARKER
     lines = ["# Build plan", "", "## Files"]
     lines += [f"- `{f}`" for f in FIXED_FILES]
-    lines += ["", "## Steps", STEPS_MARKER, "", "## Tests"]
+    lines += ["", "## Steps", body, "", "## Tests"]
     for name, cmd in (task.get("checks") or {}).items():
         lines.append(f"- **{name}**: `{cmd}`")
     return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("usage: plan_template.py <task.json>", file=sys.stderr)
+    if len(sys.argv) not in (2, 3):
+        print("usage: plan_template.py <task.json> [steps.md]", file=sys.stderr)
         sys.exit(2)
-    with open(sys.argv[1], encoding="utf-8") as fh:
-        sys.stdout.write(render(json.load(fh)))
+    task = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    steps = Path(sys.argv[2]).read_text(encoding="utf-8") if len(sys.argv) == 3 and Path(sys.argv[2]).exists() else None
+    sys.stdout.write(render(task, steps))
