@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "overrides": {
+    "lock_providers_to_ollama": true,
+    "block_plugin_model_rescue": true,
+    "pin_hidden_agents_local": true
+  }
+}

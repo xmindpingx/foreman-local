@@ -2,3 +2,4 @@ data/
 *.md.bak
 config/live/
 __pycache__/
+.opencode/opencode.json
