@@ -101,7 +101,31 @@ if [ "$MODE" = auto ]; then
 import json, sys
 for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
     print(name + "\t" + cmd.replace("\n", " "))' "$RUN_DIR/data/task.json" > "$GATE_LIST"
-  ensure_locks() {  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
+  EXPO_VER="$(env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 60 npm view expo version 2>/dev/null | tail -n 1)"
+  fix_json() {  # the agent's write tool sometimes leaves literal backslash-n instead of newlines; repair only when that makes it parse
+    python3 - "$RUN_DIR" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
+    f = root / rel
+    if not f.is_file():
+        continue
+    t = f.read_text()
+    try:
+        json.loads(t)
+        continue
+    except Exception:
+        pass
+    fixed = t.replace("\\n", "\n")
+    try:
+        json.loads(fixed)
+    except Exception:
+        continue
+    f.write_text(fixed)
+PY
+  }
+  ensure_locks() {
+    fix_json  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
     local d
     for d in "$RUN_DIR" "$RUN_DIR/server"; do
       if [ -f "$d/package.json" ] && [ ! -f "$d/package-lock.json" ]; then
@@ -132,7 +156,7 @@ $TAIL
 Files in this folder right now:
 $FILES
 $PREV
-Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. Fixed requirements for this app: package.json dependencies must include expo, react and react-native (versions from npm view, plus whatever the app imports), and the run must stay installable with npm ci; app.json must have expo.platforms set to [\"ios\",\"android\",\"web\"]; the app needs an entry file and an App component. Do not ask questions. Never run npm config commands or edit any file outside this run folder. Do not write a summary or a Next Actions list; stop when the command exits 0."
+Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. Fixed requirements for this app: the current Expo version is $EXPO_VER, use exactly that for expo (never an older one from memory); package.json must be valid JSON with real newlines (no backslash-n text) and its dependencies must include expo, react and react-native (versions from npm view, plus whatever the app imports), and the run must stay installable with npm ci; app.json must have expo.platforms set to [\"ios\",\"android\",\"web\"]; the app needs an entry file and an App component. Do not ask questions. Never run npm config commands or edit any file outside this run folder. Do not write a summary or a Next Actions list; stop when the command exits 0."
         echo "  [$GNAME] try $try"
         (cd "$RUN_DIR" && timeout 1500 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$GMSG" < /dev/null) \
           > "$RUN_DIR/gate-$GNAME-try$try.log" 2>&1 || true
