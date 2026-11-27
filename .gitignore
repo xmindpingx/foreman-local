@@ -3,3 +3,4 @@ data/
 config/live/
 __pycache__/
 .opencode/opencode.json
+runs/

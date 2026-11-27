@@ -25,5 +25,20 @@ class JuryTests(unittest.TestCase):
         self.assertEqual(jury.resolve_model([], {"FM_MODEL": "FM_architect"}), "FM_architect")
         self.assertIsNone(jury.resolve_model([], {}))
 
+    def test_run_uses_given_folder(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            ok, out = jury.run("pwd", cwd=d)
+            self.assertTrue(ok)
+            self.assertEqual(os.path.realpath(out), os.path.realpath(d))
+
+    def test_load_task_prefers_run_folder(self):
+        import tempfile, json as _json
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "data"))
+            with open(os.path.join(d, "data", "task.json"), "w") as fh:
+                _json.dump({"task": "from-run"}, fh)
+            self.assertEqual(jury.load_task(d)["task"], "from-run")
+
 if __name__ == "__main__":
     unittest.main()
