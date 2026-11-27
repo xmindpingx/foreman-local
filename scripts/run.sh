@@ -142,8 +142,11 @@ PY
       fi
     done
     # root install can fail on conflicting hand-pinned versions (ERESOLVE) that no retry fixes; repair once
-    if [ -f "$RUN_DIR/package.json" ] && [ ! -f "$RUN_DIR/package-lock.json" ] && [ ! -f "$RUN_DIR/.deps-repaired" ] && [ -n "$EXPO_VER" ]; then
-      touch "$RUN_DIR/.deps-repaired"
+    # re-run (max 3 times) when the agent rewrote package.json without react-dom / react-native-web or no lockfile exists
+    local rn; rn=0; [ -f "$RUN_DIR/.deps-repaired" ] && rn="$(wc -l < "$RUN_DIR/.deps-repaired")"
+    if [ -f "$RUN_DIR/package.json" ] && [ "$rn" -lt 3 ] && [ -n "$EXPO_VER" ] \
+       && { [ ! -f "$RUN_DIR/package-lock.json" ] || ! grep -q '"react-dom"' "$RUN_DIR/package.json" || ! grep -q '"react-native-web"' "$RUN_DIR/package.json"; }; then
+      echo repair >> "$RUN_DIR/.deps-repaired"
       python3 - "$RUN_DIR" "$EXPO_VER" <<'PY'
 import json, pathlib, sys
 f = pathlib.Path(sys.argv[1]) / "package.json"
@@ -157,13 +160,13 @@ for sec in ("dependencies", "devDependencies"):
 d.setdefault("dependencies", {})["expo"] = "^" + sys.argv[2]
 f.write_text(json.dumps(d, indent=2) + "\n")
 PY
-      (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 timeout 1200 sh -c 'npm install --no-audit --no-fund && npx expo install react react-dom react-native react-native-web jest jest-expo' < /dev/null) \
+      (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 EXPO_OFFLINE=1 timeout 1200 sh -c 'npm install --no-audit --no-fund && npx expo install react react-dom react-native react-native-web jest jest-expo' < /dev/null) \
         > "$RUN_DIR/repair-deps.log" 2>&1 || true
     fi
   }
   run_gate() {  # prints nothing; writes output to $RUN_DIR/gate.out; returns the command's exit code
     ensure_locks
-    (cd "$RUN_DIR" && timeout 900 bash -c "$1" < /dev/null) > "$RUN_DIR/gate.out" 2>&1
+    (cd "$RUN_DIR" && EXPO_OFFLINE=1 timeout 900 bash -c "$1" < /dev/null) > "$RUN_DIR/gate.out" 2>&1
   }
   for round in 1 2; do
     echo "round $round"
