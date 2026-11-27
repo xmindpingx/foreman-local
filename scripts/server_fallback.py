@@ -19,6 +19,10 @@ except Exception:
     pass
 
 idx = srv / "index.js"
+# G8 already failed 3 agent tries: the agent's server is not trusted (e.g. requires a package that is not installed,
+# or has no /health route), so keep it as index.agent.js.bad and write the minimal one. For G7 only replace a broken file.
+if gate.startswith("G8") and idx.is_file():
+    idx.rename(srv / "index.agent.js.bad")
 if not idx.is_file() or not sh("node --check server/index.js"):
     idx.write_text("""const http = require('node:http');
 const server = http.createServer((req, res) => {
