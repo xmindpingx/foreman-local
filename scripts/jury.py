@@ -43,8 +43,18 @@ def clean_env(env=None):
 def run(cmd: str, cwd=PROJECT) -> tuple[bool, str]:
     """Run one gate in cwd (the per-run folder for unattended runs)."""
     try:
-        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=900, env=clean_env())
-        return (p.returncode == 0), (p.stdout + p.stderr).strip()
+        import signal, tempfile
+        with tempfile.TemporaryFile() as tf:  # a file, not a pipe: a background process left by the gate cannot hold the read open
+            p = subprocess.Popen(cmd, shell=True, cwd=cwd, stdout=tf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=clean_env(), start_new_session=True)
+            try:
+                p.wait(timeout=900)
+            finally:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)  # stop anything the gate left running
+                except Exception:
+                    pass
+            tf.seek(0)
+            return (p.returncode == 0), tf.read().decode("utf-8", "replace").strip()
     except Exception as e:
         return False, str(e)
 
