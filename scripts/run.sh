@@ -200,7 +200,8 @@ PY4
     fix_json  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
     local d
     for d in "$RUN_DIR" "$RUN_DIR/server"; do
-      if [ -f "$d/package.json" ] && [ ! -f "$d/package-lock.json" ]; then
+      if [ -f "$d/package.json" ] && { [ ! -f "$d/package-lock.json" ] \
+          || { [ "$d" != "$RUN_DIR" ] && ! (cd "$d" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 120 npm ci --dry-run --no-audit --no-fund < /dev/null > /dev/null 2>&1); }; }; then
         (cd "$d" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 600 npm install --no-audit --no-fund < /dev/null) \
           > "$RUN_DIR/lock-$(basename "$d").log" 2>&1 || true
       fi
@@ -209,7 +210,8 @@ PY4
     # re-run (max 3 times) when the agent rewrote package.json without react-dom / react-native-web or no lockfile exists
     local rn; rn=0; [ -f "$RUN_DIR/.deps-repaired" ] && rn="$(wc -l < "$RUN_DIR/.deps-repaired")"
     if [ -f "$RUN_DIR/package.json" ] && [ "$rn" -lt 3 ] && [ -n "$EXPO_VER" ] \
-       && { [ ! -f "$RUN_DIR/package-lock.json" ] || ! grep -q '"react-dom"' "$RUN_DIR/package.json" || ! grep -q '"react-native-web"' "$RUN_DIR/package.json"; }; then
+       && { [ ! -f "$RUN_DIR/package-lock.json" ] || ! grep -q '"react-dom"' "$RUN_DIR/package.json" || ! grep -q '"react-native-web"' "$RUN_DIR/package.json" \
+            || ! (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 120 npm ci --dry-run --no-audit --no-fund < /dev/null > /dev/null 2>&1); }; then
       echo repair >> "$RUN_DIR/.deps-repaired"
       python3 - "$RUN_DIR" "$EXPO_VER" <<'PY'
 import json, pathlib, sys
