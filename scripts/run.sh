@@ -285,7 +285,13 @@ PY3
   run_gate() {  # prints nothing; writes output to $RUN_DIR/gate.out; returns the command's exit code
     ensure_locks
     local rc
-    (cd "$RUN_DIR" && EXPO_OFFLINE=1 timeout 900 bash -c "$1" < /dev/null) > "$RUN_DIR/gate.out" 2>&1; rc=$?
+    local gt=900; case "$1" in *e2e.sh*) gt=240 ;; esac  # an e2e script that hangs on a dead server must not hold the run for 15 minutes
+    (cd "$RUN_DIR" && EXPO_OFFLINE=1 timeout "$gt" bash -c "$1" < /dev/null) > "$RUN_DIR/gate.out" 2>&1; rc=$?
+    local pp cwd  # kill node servers a gate left behind (cwd inside this run folder)
+    for pp in /proc/[0-9]*; do
+      cwd="$(readlink "$pp/cwd" 2>/dev/null)"
+      case "$cwd" in "$RUN_DIR"|"$RUN_DIR"/*) case "$(tr '\0' ' ' < "$pp/cmdline" 2>/dev/null)" in node\ *) kill "${pp#/proc/}" 2>/dev/null ;; esac ;; esac
+    done
     pkill -f "$RUN_DIR/node_modules/.bin/expo start" 2>/dev/null || true  # a gate script that launches a dev server must not leave it behind
     return $rc
   }
