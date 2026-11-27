@@ -56,3 +56,21 @@ The 30-day window, 3 verdicts and 2 tasks are my starting values, not measured. 
 2. Training: tuning only for now, or plan a LoRA path later?
 3. Should cloud_escalation be set to false in task.json?
 4. Which task set defines each model role (coder, architect, compaction)?
+
+## 9. Owner decisions (2026-11-26)
+
+1. Thresholds accepted (section 2 values).
+2. Tuning first; no fine-tuning now.
+3. cloud_escalation set to false in data/task.json for tuning. Overnight, cloud is allowed only when the local model is broken or unavailable, and only through a zero-billing pool entry. Today the pool has no verified zero-billing entry, so overnight there is no cloud fallback; a failed local run stops and is recorded.
+4. Task set per role: a fixed list of tasks with pass/fail checks for each model role (coder, architect, compaction). Every model is scored on the same tasks, so results can be compared across tuning changes.
+
+## 10. "Training" as behavior checks (owner's definition)
+
+Training here means teaching the local models to avoid specific failures, and checking that they do. Each failure type gets an automatic detector run on the transcript, and a verdict counts only if the detector finds no failure:
+
+- Fabrication: claims a test or build passed without a matching run, or cites a file or function that does not exist in the repo.
+- Repetition: the same tool call or the same paragraph repeated beyond a set count.
+- Stuck: no new file change or test result across N consecutive turns.
+- Mistake learning: each FAIL writes a short lesson (what failed, which check) to data/lessons.md, and the next run of that task loads the lessons first. Whether this improves results is measured by the verdicts, not assumed.
+
+Detector thresholds (N, repeat count) are starting values to be set during tuning.
