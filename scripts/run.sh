@@ -2,7 +2,7 @@
 # ForeManLocal launcher. Holds the shared GPU lock (GOD_MODE/tools/gpu_lock.py) while OpenCode runs.
 #   scripts/run.sh                  interactive TUI (pick foreman-local in the UI). The lock holder is this shell's PID.
 #   scripts/run.sh --auto [slug]    unattended run in a fresh folder runs/<task>-<time>/.
-#                                   Up to 3 attempts; the jury's verdict decides PASS or FAIL, not OpenCode's exit code.
+#                                   Plan, then one gate at a time; the jury's verdict decides PASS or FAIL, not OpenCode's exit code.
 #                                   The slug must match data/task.json, or the run is refused.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -95,19 +95,41 @@ Write only real content from this task. No placeholder names, no ellipses, no TO
     echo "plan rejected:"; cat "$RUN_DIR/plan-check.txt"
     PLAN_MSG="data/plan.md was rejected by the checker. Rewrite it completely, fixing every problem listed: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
   done
-  # Phase 2: the build agent ($BUILD_AGENT) builds and fixes. The jury decides after every attempt.
-  MSG="Read data/task.json and data/plan.md (if plan.md is missing, make a short plan yourself first). Build the whole task in this folder by creating and editing files and running commands. After building, run each command in the task's checks map yourself, in order, and fix every error until all pass. Do not stop to ask questions. Do not stop after planning or summarising: write files and run the commands."
-  for attempt in 1 2 3; do
-    echo "attempt $attempt in $RUN_DIR"
-    opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK" "$MSG" \
-      > "$RUN_DIR/attempt-$attempt.log" 2>&1 || true
+  # Phase 2: one gate at a time. For each gate in the task's checks map (in order): if the command already
+  # passes, move on; otherwise tell the build agent ($BUILD_AGENT) to make only that gate pass, then re-run the
+  # command. Up to 3 tries per gate. Two rounds over all gates, then the jury issues the one verdict for the run.
+  GATE_LIST="$RUN_DIR/data/gates.tsv"
+  python3 -c '
+import json, sys
+for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
+    print(name + "\t" + cmd.replace("\n", " "))' "$RUN_DIR/data/task.json" > "$GATE_LIST"
+  run_gate() {  # prints nothing; writes output to $RUN_DIR/gate.out; returns the command's exit code
+    (cd "$RUN_DIR" && timeout 900 bash -c "$1" < /dev/null) > "$RUN_DIR/gate.out" 2>&1
+  }
+  for round in 1 2; do
+    echo "round $round"
+    while IFS=$'\t' read -r GNAME GCMD; do
+      if run_gate "$GCMD"; then echo "  [$GNAME] already passes"; continue; fi
+      for try in 1 2 3; do
+        TAIL="$(head -c 600 "$RUN_DIR/gate.out"; echo; echo '...'; tail -c 1400 "$RUN_DIR/gate.out")"
+        GMSG="Gate $GNAME must pass. Its command, run from this folder, is: $GCMD
+It currently fails with:
+$TAIL
+
+Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. Do not ask questions. Do not write a summary or a Next Actions list; stop when the command exits 0."
+        echo "  [$GNAME] try $try"
+        (cd "$RUN_DIR" && timeout 1500 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$GMSG" < /dev/null) \
+          > "$RUN_DIR/gate-$GNAME-try$try.log" 2>&1 || true
+        if run_gate "$GCMD"; then echo "  [$GNAME] PASS"; break; fi
+        echo "  [$GNAME] still failing"
+      done
+    done < "$GATE_LIST"
     if python3 "$ROOT/scripts/jury.py" --workdir "$RUN_DIR" --model "$FM_MODEL"; then
-      echo "RUN PASS after $attempt attempt(s): $RUN_DIR"
+      echo "RUN PASS after round $round: $RUN_DIR"
       exit 0
     fi
-    MSG="The jury gates failed. Read data/jury_verdict.json in this folder and fix only the failing gates, then re-run the commands in the task's checks map until they pass. Do not change passing work. Do not stop to ask questions."
   done
-  echo "RUN FAIL after 3 attempts: $RUN_DIR"
+  echo "RUN FAIL after 2 rounds: $RUN_DIR"
   exit 1
 else
   if [ "$HAVE_LOCK" = 1 ]; then
