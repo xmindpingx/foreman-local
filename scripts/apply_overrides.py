@@ -108,6 +108,12 @@ REGISTRY = [
     {"id": "register_foreman_local", "label": "Register the foreman-local agent",
      "description": "Adds foreman-local to the config, with the prompt from .opencode/agents/foreman-local.md.",
      "type": "checkbox", "required": True, "patch": _foreman_local},
+    {"id": "disable_auto_compaction", "label": "Turn off automatic compaction",
+     "description": "Sets compaction.auto to false for ForeManLocal runs. With the global setting "
+                    "(auto on, keep 12000 tokens) every session failed at start with "
+                    "'Nothing to compact yet' (paired test, 2026-11-26). Context is handled by the compactor service.",
+     "type": "checkbox", "required": False, "default": True,
+     "patch": lambda: {"compaction": {"auto": False}}},
 ]
 REGISTRY.extend(_PLUGIN_ENTRIES)
 BY_ID = {entry["id"]: entry for entry in REGISTRY}

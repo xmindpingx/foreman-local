@@ -65,3 +65,16 @@ class OverrideTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_auto_compaction_off_by_default():
+    import apply_overrides as ao
+    values = ao.effective_values()
+    assert values["disable_auto_compaction"] is True
+    assert ao.build(values)["compaction"]["auto"] is False
+
+
+def test_auto_compaction_toggle_can_be_turned_off():
+    import apply_overrides as ao
+    values = dict(ao.effective_values(), disable_auto_compaction=False)
+    assert "auto" not in ao.build(values).get("compaction", {})
