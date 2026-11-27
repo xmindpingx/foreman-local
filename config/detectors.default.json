@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "_note": "Starting values chosen by the builder, not measured. Set during tuning.",
+  "repeat_line_max": 5,
+  "repeat_min_chars": 30,
+  "stuck_turns": 6,
+  "lessons_per_task": 5
+}

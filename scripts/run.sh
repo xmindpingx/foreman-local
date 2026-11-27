@@ -23,6 +23,13 @@ if [ -n "$SLUG" ] && [ "$SLUG" != "$TASK" ]; then
 fi
 
 python3 scripts/apply_overrides.py
+if [ "$MODE" = auto ]; then
+  if ! python3 scripts/fallback.py check > /tmp/fm_fallback.json; then
+    echo "local model unavailable; run stopped (see /tmp/fm_fallback.json)" >&2
+    cat /tmp/fm_fallback.json >&2
+    exit 3
+  fi
+fi
 
 HAVE_LOCK=0
 if [ -f "$GPU_LOCK_TOOL" ]; then
