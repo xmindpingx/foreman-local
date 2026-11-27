@@ -137,6 +137,12 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
             pass
     if ok:
         f.write_text(fixed)
+srv = root / "server"
+if srv.is_dir():
+    if not (srv / "package.json").exists():
+        (srv / "package.json").write_text('{"name": "server", "version": "1.0.0", "private": true, "main": "index.js", "scripts": {"test": "node --test test"}, "dependencies": {}}\n')
+    if (srv / "test.js").is_file() and (srv / "test").is_dir():  # a test.js beside server/test shadows the directory for node --test server/test
+        (srv / "test.js").unlink()
 PY
   }
   fix_main() {  # root main must resolve for expo; the agent leaves npm's default index.js behind
