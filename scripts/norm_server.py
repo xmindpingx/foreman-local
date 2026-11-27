@@ -1,13 +1,19 @@
 import pathlib, sys
 r = pathlib.Path(sys.argv[1]) / "server"
-for p in list(r.glob("*.js")) + list((r / "test").glob("*.js")):
+t = r / "test"
+files = list(r.glob("*.js")) + list(r.glob("*.sh"))
+if t.is_dir():
+    files += list(t.glob("*.js")) + list(t.glob("*.sh"))
+for p in files:
     try:
-        t = p.read_text()
+        s = p.read_text()
     except Exception:
         continue
-    if "\n" not in t.strip() and "\\n" in t:  # one-line file with literal backslash-n escapes
-        p.write_text(t.replace("\\n", "\n").replace("\\t", "\t"))
-t = r / "test"
+    if "\n" not in s.strip() and "\\n" in s:  # one-line file with literal backslash-n escapes
+        s = s.replace("\\n", "\n").replace("\\t", "\t")
+        if p.suffix == ".sh":
+            s = s.replace('\\"', '"')
+        p.write_text(s)
 if t.is_dir():
     for p in list(t.glob("*.test.cjs")) + list(t.glob("*.test.mjs")):
         dst = p.with_name(p.name[:-4] + ".js")
