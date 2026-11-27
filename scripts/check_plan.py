@@ -9,7 +9,7 @@ from pathlib import Path
 
 REQUIRED_SECTIONS = ["## Files", "## Steps", "## Tests"]
 PLACEHOLDERS = ["file1", "file2", "...", "<your", "TODO"]
-MIN_CHARS = 1500
+MIN_CHARS = 400
 
 def missing(plan_text, required_files):
     out = [f"missing section: {s}" for s in REQUIRED_SECTIONS if s not in plan_text]

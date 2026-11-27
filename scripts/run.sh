@@ -77,13 +77,11 @@ if [ "$MODE" = auto ]; then
   cd "$RUN_DIR"
   # Phase 1: the architect (foreman-local, FM_architect) writes the plan only. The plan is checked
   # (scripts/check_plan.py) and sent back up to 2 times with the list of problems.
-  PLAN_FILES="package.json tsconfig.json server/package.json server/test/e2e.sh"
+  PLAN_FILES="package.json tsconfig.json app.json server/package.json server/test/e2e.sh"
   GATES="$(python3 -c 'import json; print(" ".join(json.load(open("data/task.json"))["checks"]))')"
-  PLAN_MSG="Read data/task.json. Write data/plan.md with exactly three sections, headed '## Files', '## Steps' and '## Tests'.
-## Files: one line per real file path the build will create, each with one sentence on what it contains. Include package.json, tsconfig.json, server/package.json and server/test/e2e.sh, and every screen, server route, database file and test file the six features need.
-## Steps: numbered, in build order. Each step names the exact files it creates and the exact command to run afterwards. Include a step that runs 'npm view expo version' and uses the real answer.
-## Tests: one entry for each of these gate names: $GATES. For each, give the command from the task's checks map and the files that must exist for it to pass.
-The app.json must list platforms ["ios","android","web"] (Expo export fails with 'No platforms are configured' otherwise). Write only real content from this task. Never run npm config commands or edit any file outside this run folder. No placeholder names, no ellipses, no TODO. Do not write product code. Do not ask questions. Do not summarise anything else. Write the file with the write tool, then stop."
+  # The harness writes the fixed plan skeleton (Files and Tests come from the task spec). The architect only writes Steps.
+  python3 "$ROOT/scripts/plan_template.py" "$RUN_DIR/data/task.json" > "$RUN_DIR/data/plan.md"
+  PLAN_MSG="Open data/plan.md. It already has the sections '## Files' and '## Tests'. Replace the one line under '## Steps' (the line starting with <!--) with 8 to 15 numbered build steps for the spec in data/task.json. Each step names the exact files it creates or edits and the command to run after it. The first step must run 'npm view expo version' and use that real version. Keep every other line exactly as it is. Write the file with the edit tool, then stop. Do not ask questions. Do not write product code in this phase."
   for plan_try in 1 2 3; do
     echo "phase 1: plan (try $plan_try)"
     opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \
@@ -93,7 +91,7 @@ The app.json must list platforms ["ios","android","web"] (Expo export fails with
       break
     fi
     echo "plan rejected:"; cat "$RUN_DIR/plan-check.txt"
-    PLAN_MSG="data/plan.md was rejected by the checker. Rewrite it completely, fixing every problem listed: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
+    PLAN_MSG="data/plan.md was rejected by the checker. Keep the template sections and fill only the Steps section. Fix these problems: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
   done
   # Phase 2: one gate at a time. For each gate in the task's checks map (in order): if the command already
   # passes, move on; otherwise tell the build agent ($BUILD_AGENT) to make only that gate pass, then re-run the
