@@ -23,7 +23,7 @@ idx = srv / "index.js"
 # or has no /health route), so keep it as index.agent.js.bad and write the minimal one. For G7 only replace a broken file.
 if gate.startswith("G8") and idx.is_file():
     idx.rename(srv / "index.agent.js.bad")
-if not idx.is_file() or not sh("node --check server/index.js"):
+def write_index():
     idx.write_text("""const http = require('node:http');
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ status: 'ok' })); return; }
@@ -32,6 +32,9 @@ const server = http.createServer((req, res) => {
 server.listen(process.env.PORT || 3000, () => console.log('Listening on port ' + (process.env.PORT || 3000)));
 module.exports = server;
 """)
+
+if not idx.is_file() or not sh("node --check server/index.js"):
+    write_index()
 
 if gate.startswith("G7"):
     for p in list(tst.glob("*.test.js")):
@@ -56,6 +59,11 @@ test('server answers GET /health with 200', async () => {
   } finally { child.kill(); }
 });
 """)
+
+if gate.startswith("G7") and not sh("node --test server/test/health.test.js"):
+    if idx.is_file():
+        idx.rename(srv / "index.agent.js.bad")  # the agent's server does not start (e.g. missing package): use the minimal one
+    write_index()
 
 if gate.startswith("G8"):
     (tst / "e2e.sh").write_text("""#!/bin/bash
