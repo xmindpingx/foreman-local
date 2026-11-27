@@ -52,7 +52,7 @@ class OverrideTests(unittest.TestCase):
         out = ao.build(ao.effective_values())
         self.assertEqual(out["agents"]["compaction"]["model"], "ollama/FM_architect")
         self.assertEqual(out["agents"]["general"]["model"], "ollama/FM_coder")
-        self.assertEqual(out["enabled_providers"], ["ollama"])
+        self.assertEqual(out["enabled_providers"], ["ollama", "ollama-compact"])
         self.assertIn({"action": "provider.use", "resource": "*", "effect": "deny"}, out["policies"])
 
     def test_describe_shape(self):

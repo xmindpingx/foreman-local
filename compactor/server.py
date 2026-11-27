@@ -12,6 +12,7 @@ from pathlib import Path
 from . import config, pool, prune, secrets_scan, tiers
 
 DEFAULT_OLLAMA = "http://127.0.0.1:11434"
+DEFAULT_COMPACT = "http://127.0.0.1:11435"
 BIND = ("127.0.0.1", 11500)
 TIMEOUT = 120
 MAX_BODY = 2_000_000
@@ -74,7 +75,7 @@ def _log(data_dir, row):
         fh.write(json.dumps(row) + "\n")
 
 
-def compact(payload, *, ollama=None, cfg=None, pool_cfg=None, env=None, now=None, data_dir=None):
+def compact(payload, *, ollama=None, compact_url=None, cfg=None, pool_cfg=None, env=None, now=None, data_dir=None):
     if not isinstance(payload, dict):
         raise ValueError("body must be an object")
     messages = payload.get("messages")
@@ -84,6 +85,7 @@ def compact(payload, *, ollama=None, cfg=None, pool_cfg=None, env=None, now=None
     pool_cfg = pool_cfg if pool_cfg is not None else config.load("cloud_pool")
     env = os.environ if env is None else env
     base = (ollama or env.get("FM_OLLAMA_URL") or DEFAULT_OLLAMA).rstrip("/")
+    compact_base = (compact_url or env.get("FM_COMPACT_URL") or DEFAULT_COMPACT).rstrip("/")
     data_dir = Path(data_dir or env.get("FM_DATA_DIR") or config.DATA_DIR)
     task_state = payload.get("task_state", "missing")
     gpu_busy = int(payload.get("gpu_busy_pct", 100))
@@ -94,6 +96,8 @@ def compact(payload, *, ollama=None, cfg=None, pool_cfg=None, env=None, now=None
     by_base = {} if loaded is None else {n.split(":")[0]: n for n in loaded}
     resident_name = cfg["resident_model"]
     fm_name = next((by_base[m] for m in cfg["fm_models"] if m in by_base), None)
+    compact_loaded = _loaded_models(compact_base)
+    compact_names = set() if compact_loaded is None else {n.split(":")[0] for n in compact_loaded}
     transcript = _render(messages, cfg["max_transcript_chars"])
     fits = len(transcript) // 4 <= cfg["loaded_fm_ctx_tokens"]
     secrets = secrets_scan.scan_messages(messages)
@@ -104,7 +108,7 @@ def compact(payload, *, ollama=None, cfg=None, pool_cfg=None, env=None, now=None
         entry = pool.pick(pool_cfg, rows=pool.read_usage(usage_path), now=now, env=env)
 
     tier, reason = tiers.choose(
-        task_state=task_state, resident_loaded=resident_name in by_base,
+        task_state=task_state, resident_loaded=resident_name in compact_names,
         fm_loaded=fm_name is not None, gpu_busy_pct=gpu_busy, fits_loaded=fits,
         cloud_mode=cfg["cloud_mode"], local_only=local_only, cloud_entry=entry,
         secrets_clean=not secrets, threshold=cfg["gpu_busy_threshold_pct"])
@@ -112,7 +116,7 @@ def compact(payload, *, ollama=None, cfg=None, pool_cfg=None, env=None, now=None
     summary, used = None, tier
     try:
         if tier == "resident":
-            summary = _ollama_chat(base, resident_name, transcript, resident=True)
+            summary = _ollama_chat(compact_base, resident_name, transcript, resident=True)
         elif tier == "loaded_fm":
             summary = _ollama_chat(base, fm_name, transcript, resident=False)
         elif tier == "cloud":

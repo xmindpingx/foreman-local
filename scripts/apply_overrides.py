@@ -28,9 +28,10 @@ MODEL_RESCUE = "/home/dad/.config/opencode/plugins/model-rescue.ts"
 
 
 def _ollama_only():
-    return {"enabled_providers": ["ollama"],
+    return {"enabled_providers": ["ollama", "ollama-compact"],
             "policies": [{"action": "provider.use", "resource": "*", "effect": "deny"},
-                         {"action": "provider.use", "resource": "ollama", "effect": "allow"}]}
+                         {"action": "provider.use", "resource": "ollama", "effect": "allow"},
+                         {"action": "provider.use", "resource": "ollama-compact", "effect": "allow"}]}
 
 
 def _no_rescue():

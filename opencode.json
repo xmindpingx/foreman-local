@@ -3,7 +3,8 @@
   "model": "ollama/FM_architect",
   "small_model": "ollama/FM_architect",
   "enabled_providers": [
-    "ollama"
+    "ollama",
+    "ollama-compact"
   ],
   "policies": [
     {
@@ -14,6 +15,11 @@
     {
       "action": "provider.use",
       "resource": "ollama",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "ollama-compact",
       "effect": "allow"
     },
     {
@@ -69,6 +75,24 @@
               "text",
               "image"
             ]
+          }
+        }
+      }
+    },
+    "ollama-compact": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama compaction (CPU, port 11435)",
+      "options": {
+        "baseURL": "http://127.0.0.1:11435/v1",
+        "apiKey": "ollama"
+      },
+      "models": {
+        "FM_compact": {
+          "name": "FM_compact (resident compaction)",
+          "tools": false,
+          "limit": {
+            "context": 32768,
+            "output": 8192
           }
         }
       }

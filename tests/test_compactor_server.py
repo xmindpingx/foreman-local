@@ -69,7 +69,7 @@ class CompactTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_compact(self, payload, pool_cfg=NO_POOL, env=None):
-        return server.compact(payload, ollama=self.base, cfg=CFG, pool_cfg=pool_cfg,
+        return server.compact(payload, ollama=self.base, compact_url=self.base, cfg=CFG, pool_cfg=pool_cfg,
                               env=env or {}, data_dir=self.tmp.name, now=1_800_000_000.0)
 
     def test_resident_when_loaded(self):
@@ -142,6 +142,7 @@ class CompactTests(unittest.TestCase):
         import os
         old = dict(os.environ)
         os.environ["FM_OLLAMA_URL"] = self.base
+        os.environ["FM_COMPACT_URL"] = self.base
         os.environ["FM_DATA_DIR"] = self.tmp.name
         try:
             conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)

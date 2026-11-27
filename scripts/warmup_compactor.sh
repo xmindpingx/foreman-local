@@ -5,7 +5,7 @@
 # Run once at boot via PM2 (see ecosystem config); safe to re-run anytime.
 set -euo pipefail
 
-OLLAMA_URL="${FM_OLLAMA_URL:-http://127.0.0.1:11434}"
+OLLAMA_URL="${FM_COMPACT_URL:-http://127.0.0.1:11435}"
 MODEL="${FM_RESIDENT_MODEL:-FM_compact}"
 MAX_WAIT=120
 INTERVAL=3
