@@ -119,11 +119,19 @@ for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
     while IFS=$'\t' read -r GNAME GCMD; do
       if run_gate "$GCMD"; then echo "  [$GNAME] already passes"; continue; fi
       for try in 1 2 3; do
+        FILES="$(cd "$RUN_DIR" && find . -maxdepth 2 -type f -not -path './data*' -not -path './node_modules*' -not -path './.opencode*' -not -name '*.log' -not -name 'gate.out' | sort | head -40)"
+        PREV=""
+        if [ "$try" -gt 1 ]; then
+          PREV="Your previous reply ended with: \"$(tail -c 400 "$RUN_DIR/gate-$GNAME-try$((try-1)).log" | tr '\n' ' ')\". Nobody can answer questions here. Do not ask again: pick the first option yourself and create the files now."
+        fi
         TAIL="$(head -c 600 "$RUN_DIR/gate.out"; echo; echo '...'; tail -c 1400 "$RUN_DIR/gate.out")"
         GMSG="Gate $GNAME must pass. Its command, run from this folder, is: $GCMD
 It currently fails with:
 $TAIL
 
+Files in this folder right now:
+$FILES
+$PREV
 Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. Do not ask questions. Never run npm config commands or edit any file outside this run folder. Do not write a summary or a Next Actions list; stop when the command exits 0."
         echo "  [$GNAME] try $try"
         (cd "$RUN_DIR" && timeout 1500 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$GMSG" < /dev/null) \
