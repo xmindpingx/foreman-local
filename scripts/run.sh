@@ -175,6 +175,12 @@ if "jest-expo" in deps:
     if "jest" not in d and not list(r.glob("jest.config.*")):
         d["jest"] = {"preset": "jest-expo"}
         f.write_text(json.dumps(d, indent=2) + "\n")
+    j = d.get("jest")  # server tests run under node --test (G7); the app's jest must not pick them up
+    if isinstance(j, dict):
+        ig = j.setdefault("testPathIgnorePatterns", ["/node_modules/"])
+        if "<rootDir>/server/" not in ig:
+            ig.append("<rootDir>/server/")
+            f.write_text(json.dumps(d, indent=2) + "\n")
 # bare boilerplate the agent kept failing to write: only when the file does not exist at all
 a = r / "app.json"
 if "expo" in d.get("dependencies", {}) and not a.exists():
