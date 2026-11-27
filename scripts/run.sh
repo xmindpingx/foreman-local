@@ -73,11 +73,26 @@ if [ "$MODE" = auto ]; then
     HOLD_PID="$$"
   fi
   cd "$RUN_DIR"
-  # Phase 1: the architect (foreman-local, FM_architect) writes the plan only.
-  echo "phase 1: plan"
-  opencode run --auto --archived --agent foreman-local --title "$TASK-plan" \
-    "Read data/task.json. Write a step-by-step build plan to data/plan.md. List the files to create, the order, and for each gate in the task's checks map what must exist for it to pass. Do not write product code. Do not ask questions. Do not summarise anything else." \
-    > "$RUN_DIR/plan.log" 2>&1 || true
+  # Phase 1: the architect (foreman-local, FM_architect) writes the plan only. The plan is checked
+  # (scripts/check_plan.py) and sent back up to 2 times with the list of problems.
+  PLAN_FILES="package.json tsconfig.json server/package.json server/test/e2e.sh"
+  GATES="$(python3 -c 'import json; print(" ".join(json.load(open("data/task.json"))["checks"]))')"
+  PLAN_MSG="Read data/task.json. Write data/plan.md with exactly three sections, headed '## Files', '## Steps' and '## Tests'.
+## Files: one line per real file path the build will create, each with one sentence on what it contains. Include package.json, tsconfig.json, server/package.json and server/test/e2e.sh, and every screen, server route, database file and test file the six features need.
+## Steps: numbered, in build order. Each step names the exact files it creates and the exact command to run afterwards. Include a step that runs 'npm view expo version' and uses the real answer.
+## Tests: one entry for each of these gate names: $GATES. For each, give the command from the task's checks map and the files that must exist for it to pass.
+Write only real content from this task. No placeholder names, no ellipses, no TODO. Do not write product code. Do not ask questions. Do not summarise anything else. Write the file with the write tool, then stop."
+  for plan_try in 1 2 3; do
+    echo "phase 1: plan (try $plan_try)"
+    opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \
+      > "$RUN_DIR/plan-$plan_try.log" 2>&1 || true
+    if python3 "$ROOT/scripts/check_plan.py" "$RUN_DIR/data/plan.md" $PLAN_FILES $GATES > "$RUN_DIR/plan-check.txt" 2>&1; then
+      echo "plan accepted"
+      break
+    fi
+    echo "plan rejected:"; cat "$RUN_DIR/plan-check.txt"
+    PLAN_MSG="data/plan.md was rejected by the checker. Rewrite it completely, fixing every problem listed: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
+  done
   # Phase 2: the build agent (FM_coder) builds and fixes. The jury decides after every attempt.
   MSG="Read data/task.json and data/plan.md (if plan.md is missing, make a short plan yourself first). Build the whole task in this folder by creating and editing files and running commands. After building, run each command in the task's checks map yourself, in order, and fix every error until all pass. Do not stop to ask questions. Do not stop after planning or summarising: write files and run the commands."
   for attempt in 1 2 3; do

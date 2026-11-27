@@ -25,6 +25,12 @@ def load_task(workdir=PROJECT):
         sys.exit(2)
     return json.loads(TASK.read_text())
 
+def clip(out: str, head: int = 800, tail: int = 1700) -> str:
+    """Keep the start and the end of long output. The first error line is usually at the start (npm prints usage text after it)."""
+    if len(out) <= head + tail:
+        return out
+    return out[:head] + f"\n...[{len(out) - head - tail} characters omitted]...\n" + out[-tail:]
+
 def clean_env(env=None):
     """Gate environment without leaked npm settings.
     npm 11 refuses 'npm ci' when allow-scripts comes from the user config or from npm_config_* variables
@@ -102,7 +108,7 @@ def main() -> int:
             print(f"[{name}] SKIPPED")
             continue
         ok, out = run(cmd, cwd=workdir)
-        results[name] = {"ok": ok, "output": out[-2000:]}
+        results[name] = {"ok": ok, "output": clip(out)}
         print(f"[{name}] {'PASS' if ok else 'FAIL'} :: {cmd}")
         failed_earlier = not ok
 

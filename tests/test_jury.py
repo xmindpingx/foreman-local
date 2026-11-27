@@ -49,5 +49,13 @@ class JuryTests(unittest.TestCase):
         self.assertNotIn("NPM_CONFIG_PREFIX", env)
         self.assertEqual(env["NPM_CONFIG_USERCONFIG"], os.devnull)
 
+    def test_clip_keeps_start_and_end(self):
+        out = "FIRST-ERROR" + "x" * 5000 + "LAST-LINE"
+        clipped = jury.clip(out)
+        self.assertTrue(clipped.startswith("FIRST-ERROR"))
+        self.assertTrue(clipped.endswith("LAST-LINE"))
+        self.assertIn("characters omitted", clipped)
+        self.assertEqual(jury.clip("short"), "short")
+
 if __name__ == "__main__":
     unittest.main()
