@@ -5,7 +5,8 @@ Runs the task's build -> lint -> test checks and writes a verdict.
 On failure, enters the fix loop (max JFIX_ATTEMPTS per issue) and escalates
 to cloud only when totally stuck.
 """
-import json, os, subprocess, sys, time
+import json
+import os, os, subprocess, sys, time
 from pathlib import Path
 
 PROJECT = Path("/home/dad/projects/ForeManLocal")
@@ -24,10 +25,19 @@ def load_task(workdir=PROJECT):
         sys.exit(2)
     return json.loads(TASK.read_text())
 
+def clean_env(env=None):
+    """Gate environment without leaked npm settings.
+    npm 11 refuses 'npm ci' when allow-scripts comes from the user config or from npm_config_* variables
+    leaked by an npx parent (EALLOWSCRIPTS, seen 2026-11-26). Drop npm_* variables and point npm at an empty user config."""
+    base = dict(os.environ if env is None else env)
+    out = {k: v for k, v in base.items() if not k.lower().startswith("npm_")}
+    out["NPM_CONFIG_USERCONFIG"] = os.devnull
+    return out
+
 def run(cmd: str, cwd=PROJECT) -> tuple[bool, str]:
     """Run one gate in cwd (the per-run folder for unattended runs)."""
     try:
-        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=900)
+        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=900, env=clean_env())
         return (p.returncode == 0), (p.stdout + p.stderr).strip()
     except Exception as e:
         return False, str(e)

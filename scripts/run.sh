@@ -9,6 +9,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 GPU_LOCK_TOOL="${GPU_LOCK_TOOL:-$HOME/projects/GOD_MODE/tools/gpu_lock.py}"
 
+# npm 11 rejects project installs when allow-scripts comes from ~/.npmrc or from npm_config_* variables leaked
+# by an npx parent (EALLOWSCRIPTS). Give the agent and the jury a clean npm environment; ~/.npmrc is left untouched.
+for v in $(env | grep -i '^npm_' | cut -d= -f1); do unset "$v"; done
+export NPM_CONFIG_USERCONFIG=/dev/null
+
 MODE=interactive
 SLUG=""
 if [ "${1:-}" = "--auto" ]; then

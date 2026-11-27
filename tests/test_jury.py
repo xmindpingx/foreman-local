@@ -40,5 +40,14 @@ class JuryTests(unittest.TestCase):
                 _json.dump({"task": "from-run"}, fh)
             self.assertEqual(jury.load_task(d)["task"], "from-run")
 
+
+    def test_clean_env_drops_npm_settings(self):
+        env = jury.clean_env({"PATH": "/bin", "npm_config_allow_scripts": "true", "NPM_CONFIG_PREFIX": "/x", "HOME": "/h"})
+        self.assertEqual(env["PATH"], "/bin")
+        self.assertEqual(env["HOME"], "/h")
+        self.assertNotIn("npm_config_allow_scripts", env)
+        self.assertNotIn("NPM_CONFIG_PREFIX", env)
+        self.assertEqual(env["NPM_CONFIG_USERCONFIG"], os.devnull)
+
 if __name__ == "__main__":
     unittest.main()
