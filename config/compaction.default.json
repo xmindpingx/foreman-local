@@ -1,12 +1,23 @@
 {
-  "version": 2,
+  "version": 3,
   "cloud_mode": "auto",
   "gpu_busy_threshold_pct": 80,
   "task_wait_seconds": 30,
-  "tiers": {"resident": true, "loaded_fm": true, "cloud": true},
-  "prune": {"keep_turns": 6, "max_chars": 6000},
+  "tiers": {
+    "resident": true,
+    "loaded_fm": true,
+    "cloud": true
+  },
+  "prune": {
+    "keep_turns": 6,
+    "max_chars": 6000
+  },
   "resident_model": "FM_compact",
-  "fm_models": ["FM_architect", "FM_coder"],
-  "loaded_fm_ctx_tokens": 8192,
-  "max_transcript_chars": 24000
+  "fm_models": [
+    "FM_architect",
+    "FM_coder"
+  ],
+  "loaded_fm_ctx_tokens": 24576,
+  "max_transcript_chars": 24000,
+  "_note_loaded_fm_ctx_tokens": "num_ctx of FM_architect and FM_coder (ollama api/show, 2026-11-26). Change if those models change."
 }
