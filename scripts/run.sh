@@ -28,9 +28,11 @@ if [ -n "$SLUG" ] && [ "$SLUG" != "$TASK" ]; then
 fi
 
 python3 scripts/apply_overrides.py
-# The jury judges the coder phase's output, so verdicts are attributed to the model of the
-# 'general' agent (the coder), read from the generated OpenCode config.
-FM_MODEL="$(python3 -c 'import json; print(json.load(open(".opencode/opencode.json"))["agents"]["general"]["model"].split("/", 1)[-1])')"
+# The agent that does phases 2 and 3 (build and fix). foreman-local (FM_architect) is the default because it makes
+# real tool calls; FM_coder printed tool calls as plain JSON text on 2026-11-27 and built nothing.
+# The jury credits the model of that agent, read from the generated OpenCode config.
+BUILD_AGENT="${BUILD_AGENT:-foreman-local}"
+FM_MODEL="$(BUILD_AGENT="$BUILD_AGENT" python3 -c 'import json, os; print(json.load(open(".opencode/opencode.json"))["agents"][os.environ["BUILD_AGENT"]]["model"].split("/", 1)[-1])')"
 export FM_MODEL
 echo "jury verdicts attributed to: $FM_MODEL"
 # The background OpenCode service caches config; reload so the regenerated file takes effect.
@@ -93,11 +95,11 @@ Write only real content from this task. No placeholder names, no ellipses, no TO
     echo "plan rejected:"; cat "$RUN_DIR/plan-check.txt"
     PLAN_MSG="data/plan.md was rejected by the checker. Rewrite it completely, fixing every problem listed: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
   done
-  # Phase 2: the build agent (FM_coder) builds and fixes. The jury decides after every attempt.
+  # Phase 2: the build agent ($BUILD_AGENT) builds and fixes. The jury decides after every attempt.
   MSG="Read data/task.json and data/plan.md (if plan.md is missing, make a short plan yourself first). Build the whole task in this folder by creating and editing files and running commands. After building, run each command in the task's checks map yourself, in order, and fix every error until all pass. Do not stop to ask questions. Do not stop after planning or summarising: write files and run the commands."
   for attempt in 1 2 3; do
     echo "attempt $attempt in $RUN_DIR"
-    opencode run --auto --archived --agent build --title "$TASK" "$MSG" \
+    opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK" "$MSG" \
       > "$RUN_DIR/attempt-$attempt.log" 2>&1 || true
     if python3 "$ROOT/scripts/jury.py" --workdir "$RUN_DIR" --model "$FM_MODEL"; then
       echo "RUN PASS after $attempt attempt(s): $RUN_DIR"
