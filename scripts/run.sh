@@ -73,16 +73,22 @@ if [ "$MODE" = auto ]; then
     HOLD_PID="$$"
   fi
   cd "$RUN_DIR"
-  MSG="Execute the task in data/task.json. Follow .opencode/agents/foreman-local.md. Do not ask questions."
+  # Phase 1: the architect (foreman-local, FM_architect) writes the plan only.
+  echo "phase 1: plan"
+  opencode run --auto --archived --agent foreman-local --title "$TASK-plan" \
+    "Read data/task.json. Write a step-by-step build plan to data/plan.md. List the files to create, the order, and for each gate in the task's checks map what must exist for it to pass. Do not write product code. Do not ask questions. Do not summarise anything else." \
+    > "$RUN_DIR/plan.log" 2>&1 || true
+  # Phase 2: the build agent (FM_coder) builds and fixes. The jury decides after every attempt.
+  MSG="Read data/task.json and data/plan.md (if plan.md is missing, make a short plan yourself first). Build the whole task in this folder by creating and editing files and running commands. After building, run each command in the task's checks map yourself, in order, and fix every error until all pass. Do not stop to ask questions. Do not stop after planning or summarising: write files and run the commands."
   for attempt in 1 2 3; do
     echo "attempt $attempt in $RUN_DIR"
-    opencode run --auto --archived --agent foreman-local --title "$TASK" "$MSG" \
+    opencode run --auto --archived --agent build --title "$TASK" "$MSG" \
       > "$RUN_DIR/attempt-$attempt.log" 2>&1 || true
     if python3 "$ROOT/scripts/jury.py" --workdir "$RUN_DIR" --model "$FM_MODEL"; then
       echo "RUN PASS after $attempt attempt(s): $RUN_DIR"
       exit 0
     fi
-    MSG="The gates failed. Read data/jury_verdict.json in this folder and fix only the failing gates. Do not change passing work. Do not ask questions."
+    MSG="The jury gates failed. Read data/jury_verdict.json in this folder and fix only the failing gates, then re-run the commands in the task's checks map until they pass. Do not change passing work. Do not stop to ask questions."
   done
   echo "RUN FAIL after 3 attempts: $RUN_DIR"
   exit 1
