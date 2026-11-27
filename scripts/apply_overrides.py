@@ -44,6 +44,17 @@ def _local_agents():
                        "general": {"model": CODER}}}
 
 
+def _foreman_local():
+    """Register the foreman agent in config. OpenCode does not load .opencode/agents/*.md, so the markdown
+    body (the spec in .opencode/agents/foreman-local.md) is read here and passed as the agent prompt."""
+    text = (ROOT / ".opencode" / "agents" / "foreman-local.md").read_text(encoding="utf-8")
+    parts = text.split("---", 2)
+    body = parts[2].strip() if len(parts) == 3 else text.strip()
+    return {"agents": {"foreman-local": {"model": ARCH, "mode": "primary", "temperature": 0.15,
+                                         "description": "Overnight autonomous local-coding foreman (ForeManLocal).",
+                                         "prompt": body}}}
+
+
 REGISTRY = [
     {"id": "lock_providers_to_ollama", "label": "Lock providers to Ollama",
      "description": "Only the ollama provider may be used. Every other provider is denied.",
@@ -54,6 +65,9 @@ REGISTRY = [
     {"id": "pin_hidden_agents_local", "label": "Pin hidden agents to local models",
      "description": "Compaction, title, summary and explore use FM_architect; general uses FM_coder.",
      "type": "checkbox", "required": True, "patch": _local_agents},
+    {"id": "register_foreman_local", "label": "Register the foreman-local agent",
+     "description": "Adds foreman-local to the config, with the prompt from .opencode/agents/foreman-local.md.",
+     "type": "checkbox", "required": True, "patch": _foreman_local},
 ]
 BY_ID = {entry["id"]: entry for entry in REGISTRY}
 

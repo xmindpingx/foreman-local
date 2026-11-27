@@ -28,6 +28,8 @@ python3 scripts/apply_overrides.py
 FM_MODEL="$(python3 -c 'import json; print(json.load(open(".opencode/opencode.json"))["agents"]["general"]["model"].split("/", 1)[-1])')"
 export FM_MODEL
 echo "jury verdicts attributed to: $FM_MODEL"
+# The background OpenCode service caches config; reload so the regenerated file takes effect.
+opencode reload >/dev/null 2>&1 || echo "warning: opencode reload failed; config may be stale" >&2
 if [ "$MODE" = auto ]; then
   if ! python3 scripts/fallback.py check > /tmp/fm_fallback.json; then
     echo "local model unavailable; run stopped (see /tmp/fm_fallback.json)" >&2
