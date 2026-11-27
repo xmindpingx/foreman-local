@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "_note": "Fixed task set per role. Every model in a role is scored on the same tasks. Tasks marked pending have no fixture yet.",
+  "roles": {
+    "coder": [
+      {"id": "todo-smoke", "status": "ready", "check": "python3 -m py_compile todo_store.py test_todo_store.py && python3 -m unittest -v"},
+      {"id": "bugfix-broken-module", "status": "pending", "check": "fixture not built"},
+      {"id": "retry-without-repeat", "status": "pending", "check": "fixture not built"}
+    ],
+    "architect": [
+      {"id": "plan-from-spec", "status": "ready", "check": "python3 scripts/check_plan.py data/plan.md todo_store.py test_todo_store.py"}
+    ],
+    "compaction": [
+      {"id": "keeps-decisions-and-paths", "status": "ready", "check": "python3 -m unittest tests/test_compactor_prune_secrets.py"}
+    ]
+  }
+}
