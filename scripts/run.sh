@@ -116,7 +116,7 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
         continue
     except Exception:
         pass
-    fixed = t.replace("\\n", "\n")
+    fixed = t.replace("\\n", "\n").replace('\\"', '"')
     try:
         json.loads(fixed)
     except Exception:
@@ -146,9 +146,9 @@ PY
         FILES="$(cd "$RUN_DIR" && find . -maxdepth 2 -type f -not -path './data*' -not -path './node_modules*' -not -path './.opencode*' -not -name '*.log' -not -name 'gate.out' | sort | head -40)"
         PREV=""
         if [ "$try" -gt 1 ]; then
-          PREV="Your previous reply ended with: \"$(tail -c 400 "$RUN_DIR/gate-$GNAME-try$((try-1)).log" | tr '\n' ' ')\". Nobody can answer questions here. Do not ask again: pick the first option yourself and create the files now."
+          PREV="Your previous reply ended with: \"$(tail -c 400 "$RUN_DIR/gate-$GNAME-try$((try-1)).log" | iconv -c -f UTF-8 -t UTF-8 | tr -d '\033' | tr '\n' ' ')\". Nobody can answer questions here. Do not ask again: pick the first option yourself and create the files now."
         fi
-        TAIL="$(head -c 600 "$RUN_DIR/gate.out"; echo; echo '...'; tail -c 1400 "$RUN_DIR/gate.out")"
+        TAIL="$({ head -c 600 "$RUN_DIR/gate.out"; echo; echo '...'; tail -c 1400 "$RUN_DIR/gate.out"; } | iconv -c -f UTF-8 -t UTF-8)"
         GMSG="Gate $GNAME must pass. Its command, run from this folder, is: $GCMD
 It currently fails with:
 $TAIL
