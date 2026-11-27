@@ -117,11 +117,16 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
     except Exception:
         pass
     fixed = t.replace("\\n", "\n").replace('\\"', '"')
-    try:
-        json.loads(fixed)
-    except Exception:
-        continue
-    f.write_text(fixed)
+    ok = False
+    for cand in (fixed, fixed.rstrip() + "}" * max(0, fixed.count("{") - fixed.count("}"))):
+        try:
+            json.loads(cand)
+            fixed, ok = cand, True
+            break
+        except Exception:
+            pass
+    if ok:
+        f.write_text(fixed)
 PY
   }
   ensure_locks() {
