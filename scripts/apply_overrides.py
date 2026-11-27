@@ -82,18 +82,31 @@ def effective_values():
     return values
 
 
+COMMITTED = ROOT / "opencode.json"
+
+
 def build(values):
-    out = {}
+    """Committed opencode.json as the base, with the enabled overrides applied on top.
+
+    OpenCode reads .opencode/opencode.json in place of the committed file, so the generated file must
+    carry every agent and provider, not only the overridden ones. Dict patches merge per key; list
+    patches are collected across entries and replace the base list (policies, enabled_providers).
+    """
+    out = _read_json(COMMITTED) or {}
+    out = json.loads(json.dumps(out))  # deep copy, never mutate the base
+    lists = {}
     for entry in REGISTRY:
         if not values.get(entry["id"]):
             continue
         for key, patch in entry["patch"]().items():
             if isinstance(patch, list):
-                out.setdefault(key, []).extend(patch)
+                lists.setdefault(key, []).extend(patch)
             elif isinstance(patch, dict):
                 out.setdefault(key, {}).update(patch)
             else:
                 out[key] = patch
+    for key, value in lists.items():
+        out[key] = value
     return out
 
 
