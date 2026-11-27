@@ -141,6 +141,8 @@ for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
             pass
     if ok:
         f.write_text(fixed)
+    elif rel == "server/package.json":  # not JSON in any recoverable form (the agent wrote JavaScript into it): start from the skeleton so the gate can run
+        f.write_text('{"name": "server", "version": "1.0.0", "private": true, "main": "index.js", "scripts": {"test": "node --test test"}, "dependencies": {}}\n')
 srv = root / "server"
 if srv.is_dir():
     if not (srv / "package.json").exists():
