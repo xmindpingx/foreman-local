@@ -28,7 +28,14 @@ def run(cmd: str) -> tuple[bool, str]:
 
 def main() -> int:
     task = load_task()
-    steps = task.get("checks", {})
+    steps = task.get("checks") or {}
+    if not steps:
+        print("ERROR: task.json has no checks — jury cannot issue a verdict", file=sys.stderr)
+        (PROJECT / "data" / "jury_verdicts.jsonl").write_text(
+            json.dumps({"task": task.get("task"), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "results": {}, "verdict": "FAIL", "error": "no checks defined"}) + "\n"
+        )
+        print("JURY VERDICT: FAIL (no checks defined)")
+        return 1
     results = {}
     for name, cmd in steps.items():
         ok, out = run(cmd)
