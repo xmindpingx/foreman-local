@@ -187,7 +187,7 @@ try:
 except Exception:
     sys.exit(0)
 for sec in ("dependencies", "devDependencies"):
-    for k in ("react", "react-native", "react-dom", "react-native-web", "jest", "jest-expo"):
+    for k in ("react", "react-native", "react-dom", "react-native-web", "jest", "jest-expo", "@types/react", "@types/react-native", "@types/react-dom", "@types/jest", "react-test-renderer"):
         d.get(sec, {}).pop(k, None)
 d.setdefault("dependencies", {})["expo"] = "^" + sys.argv[2]
 f.write_text(json.dumps(d, indent=2) + "\n")
