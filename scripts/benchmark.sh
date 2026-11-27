@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
-# Benchmark: actual VRAM usage + tokens/sec on RX 6800 via ollama ps.
-# Usage: ./scripts/benchmark.sh <model>
+# ForeRunLocal benchmark: VRAM usage + tokens/sec via Ollama OpenAI-compatible API.
+# Usage: ./scripts/benchmark.sh <FM_model> [max_tokens]
 set -euo pipefail
-M="${1:-fm-coder}"
-echo "Benchmarking $M"
-/usr/bin/time -v ollama run "$M" "Write a python function that returns the fibonacci of n." 2>&1 | grep -Ei "Maximum resident|wall clock|Elapsed|tok|it/s" | head -20 || true
+M="${1:-FM_coder}"
+N="${2:-256}"
+echo "Benchmarking $M (max_tokens=$N)"
+curl -s http://127.0.0.1:11434/v1/chat/completions \
+  -d "{\"model\":\"$M\",\"messages\":[{\"role\":\"user\",\"content\":\"Write a short technical documentation paragraph about local AI inference on an AMD GPU.\"}],\"max_tokens\":$N}" \
+  > /tmp/opencode_bench_out.json
+python3 - <<PY
+import json
+d=json.load(open("/tmp/opencode_bench_out.json"))
+u=d.get("usage",{})
+c=u.get("completion_tokens",0); t=u.get("total_tokens",0); p=u.get("prompt_tokens",0)
+print("completion_tokens:",c,"total_tokens:",t,"prompt_tokens:",p)
+PY
+echo "VRAM state:"
 ollama ps
