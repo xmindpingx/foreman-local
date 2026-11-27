@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ForeRunLocal Console</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>ForeRunLocal <span>Console</span></h1>
+  <div id="status" class="status">CONNECTING...</div>
+</header>
+
+<section class="glance">
+  <div class="card" id="res-vram">
+    <div class="card-label">VRAM (GPU)</div>
+    <div class="card-value" id="vram-value">--</div>
+    <div class="card-sub" id="vram-sub">--</div>
+  </div>
+  <div class="card" id="res-model">
+    <div class="card-label">LOADED MODEL</div>
+    <div class="card-value" id="model-value">--</div>
+    <div class="card-sub" id="model-sub">--</div>
+  </div>
+  <div class="card" id="res-phase">
+    <div class="card-label">CURRENT PHASE</div>
+    <div class="card-value" id="phase-value">--</div>
+    <div class="card-sub" id="phase-sub">--</div>
+  </div>
+  <div class="card" id="res-verdict">
+    <div class="card-label">JURY VERDICT</div>
+    <div class="card-value" id="verdict-value">--</div>
+    <div class="card-sub" id="verdict-sub">--</div>
+  </div>
+</section>
+
+<main>
+  <section class="panel wizard" id="panel-wizard">
+    <h2>Wizard: New Overnight Task</h2>
+    <div class="step">
+      <h3>Step 1 — Task basics</h3>
+      <label>Task slug<input id="f-slug" placeholder="demo-task"></label>
+      <label>Goal<input id="f-goal" placeholder="One-line outcome..."></label>
+    </div>
+    <div class="step">
+      <h3>Step 2 — Constraints & acceptance criteria</h3>
+      <div>Constraints (one per line)<textarea id="f-constraints" rows="3"></textarea></div>
+      <div>Acceptance criteria (one per line)<textarea id="f-criteria" rows="3"></textarea></div>
+    </div>
+    <div class="step">
+      <h3>Step 3 — Context files (one per line)</h3>
+      <input id="f-context" placeholder="/path/to/file.py">
+    </div>
+    <div class="step">
+      <h3>Step 4 — Execution defaults</h3>
+      <label>Build command<input id="f-build" placeholder="npm run build"></label>
+      <label>Lint command<input id="f-lint" placeholder="npm run lint"></label>
+      <label>Test command<input id="f-test" placeholder="npm test"></label>
+      <label>Max fix attempts (1-10)<input id="f-attempts" type="number" min="1" max="10" value="3"></label>
+      <label>Cloud escalation on stuck (yes/no)<input id="f-cloud" value="yes"></label>
+      <label>Vision audit on (yes/no)<input id="f-vision" value="yes"></label>
+      <label>Overnight autonomy zero-pause (yes/no)<input id="f-autonomy" value="yes"></label>
+      <label>Target branch<input id="f-branch" value="main"></label>
+    </div>
+    <div class="step">
+      <h3>Step 5 — Model routing (auto)</h3>
+      <div class="routing">Architect → FM_architect · Coder → FM_coder · Vision → FM_VISION (auto-split by VRAM budget)</div>
+    </div>
+    <button id="btn-generate">Generate Task</button>
+    <pre id="task-out">{}</pre>
+  </section>
+
+  <section class="panel state" id="panel-state">
+    <h2>Live State</h2>
+    <pre id="state-out">{}</pre>
+  </section>
+</main>
+
+<footer>ForeRunLocal Console — local models on RX 6800</footer>
+<script src="/app.js"></script>
+</body>
+</html>

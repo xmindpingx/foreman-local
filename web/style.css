@@ -1,0 +1,34 @@
+:root {
+  --bg: #0a0a0a;
+  --panel: #141414;
+  --border: #2a2a2a;
+  --text: #e8e8e8;
+  --muted: #888;
+  --accent: #4da3ff;
+  --ok: #3ddc84;
+  --bad: #ff5d5d;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+header h1 { font-size: 18px; margin: 0; }
+header h1 span { color: var(--muted); font-weight: 400; }
+.status { color: var(--muted); font-size: 12px; }
+.status.online { color: var(--ok); }
+.glance { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 14px 20px; }
+.card { background: var(--panel); border: 1px solid var(--border); padding: 12px; border-radius: 6px; }
+.card-label { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+.card-value { font-size: 20px; font-weight: 700; }
+.card-sub { color: var(--muted); font-size: 11px; margin-top: 4px; word-break: break-all; }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 20px 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px; }
+.panel h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.step { border-top: 1px solid var(--border); padding: 10px 0; }
+.step h3 { font-size: 13px; margin: 0 0 8px; color: var(--accent); }
+.step label { display: block; font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
+.step input, .step textarea { width: 100%; background: #0d0d0d; border: 1px solid var(--border); color: var(--text); padding: 6px; font-family: inherit; font-size: 12px; }
+button { background: var(--accent); color: #04121f; border: 0; padding: 8px 14px; font-weight: 700; border-radius: 4px; cursor: pointer; font-family: inherit; }
+button:hover { filter: brightness(1.1); }
+pre { background: #0d0d0d; border: 1px solid var(--border); padding: 10px; font-size: 11px; overflow: auto; max-height: 300px; white-space: pre-wrap; }
+footer { padding: 10px 20px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--border); }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } .glance { grid-template-columns: repeat(2, 1fr); } }
