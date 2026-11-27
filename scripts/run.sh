@@ -177,6 +177,25 @@ if "expo" in d.get("dependencies", {}) and not (r / "App.js").exists():
     (r / "App.js").write_text("import React from 'react';\nimport { Text, View } from 'react-native';\n\nexport default function App() {\n  return (\n    <View>\n      <Text>App</Text>\n    </View>\n  );\n}\n")
 PY2
   }
+  repair_install() {  # npm install; when a hand-typed version does not exist (ETARGET) drop that package and retry, then let expo pick the matching versions
+    local i pkg
+    for i in 1 2 3 4 5; do
+      (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 timeout 900 npm install --no-audit --no-fund < /dev/null) > "$RUN_DIR/repair-npm.log" 2>&1 && break
+      cat "$RUN_DIR/repair-npm.log"
+      pkg="$(grep -o 'No matching version found for [^ ]*' "$RUN_DIR/repair-npm.log" | head -n 1 | sed 's/No matching version found for //; s/@[^@]*$//')"
+      [ -z "$pkg" ] && return 1
+      echo "dropping package with no matching version: $pkg"
+      python3 - "$RUN_DIR" "$pkg" <<'PY4'
+import json, pathlib, sys
+f = pathlib.Path(sys.argv[1]) / "package.json"
+d = json.loads(f.read_text())
+for sec in ("dependencies", "devDependencies"):
+    d.get(sec, {}).pop(sys.argv[2], None)
+f.write_text(json.dumps(d, indent=2) + "\n")
+PY4
+    done
+    (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 EXPO_OFFLINE=1 timeout 900 npx expo install react react-dom react-native react-native-web jest jest-expo < /dev/null)
+  }
   ensure_locks() {
     fix_json  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
     local d
@@ -205,8 +224,7 @@ for sec in ("dependencies", "devDependencies"):
 d.setdefault("dependencies", {})["expo"] = "^" + sys.argv[2]
 f.write_text(json.dumps(d, indent=2) + "\n")
 PY
-      (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 EXPO_OFFLINE=1 timeout 1200 sh -c 'npm install --no-audit --no-fund && npx expo install react react-dom react-native react-native-web jest jest-expo' < /dev/null) \
-        > "$RUN_DIR/repair-deps.log" 2>&1 || true
+      repair_install > "$RUN_DIR/repair-deps.log" 2>&1 || true
     fi
     # babel-preset-expo must come from expo itself; a hand-added ^9 copy at the root breaks every bundle
     if [ -f "$RUN_DIR/package.json" ] && grep -q '"babel-preset-expo"' "$RUN_DIR/package.json"; then
