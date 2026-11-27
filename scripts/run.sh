@@ -103,9 +103,11 @@ for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
     print(name + "\t" + cmd.replace("\n", " "))' "$RUN_DIR/data/task.json" > "$GATE_LIST"
   EXPO_VER="$(env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 60 npm view expo version 2>/dev/null | tail -n 1)"
   fix_json() {  # the agent's write tool sometimes leaves literal backslash-n instead of newlines; repair only when that makes it parse
-    python3 - "$RUN_DIR" <<'PY'
-import json, pathlib, re, sys
+    python3 - "$RUN_DIR" "${EXPO_VER:-}" <<'PY'
+import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
+if len(sys.argv) > 2 and sys.argv[2] and not (root / "package.json").exists():  # the agent kept ending its turns with questions and never wrote the root package.json: boilerplate skeleton, the dependency repair fills in react and the rest
+    (root / "package.json").write_text(json.dumps({"name": "app", "version": "1.0.0", "main": "node_modules/expo/AppEntry.js", "scripts": {"start": "expo start"}, "dependencies": {"expo": "^" + sys.argv[2]}}, indent=2) + "\n")
 for rel in ("package.json", "app.json", "tsconfig.json", "server/package.json"):
     f = root / rel
     if not f.is_file():
