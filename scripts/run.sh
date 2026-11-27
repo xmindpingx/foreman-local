@@ -239,7 +239,10 @@ PY5
       if [ -f "$d/package.json" ] && { [ ! -f "$d/package-lock.json" ] \
           || { [ "$d" != "$RUN_DIR" ] && ! (cd "$d" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 120 npm ci --dry-run --no-audit --no-fund < /dev/null > /dev/null 2>&1); }; }; then
         (cd "$d" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 600 npm install --no-audit --no-fund < /dev/null) \
-          > "$RUN_DIR/lock-$(basename "$d").log" 2>&1 || true
+          > "$RUN_DIR/lock-$(basename "$d").log" 2>&1 \
+          || { [ "$d" != "$RUN_DIR" ] && python3 "$ROOT/scripts/repin_deps.py" "$d" >> "$RUN_DIR/lock-$(basename "$d").log" 2>&1 \
+               && (cd "$d" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 600 npm install --no-audit --no-fund < /dev/null) \
+                    >> "$RUN_DIR/lock-$(basename "$d").log" 2>&1; } || true  # server only: stale hand-typed pins (better-sqlite3 8.x has no Node 24 build) -> re-pin to registry versions, retry once
       fi
     done
     # root install can fail on conflicting hand-pinned versions (ERESOLVE) that no retry fixes; repair once
