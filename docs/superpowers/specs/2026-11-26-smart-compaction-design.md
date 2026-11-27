@@ -219,3 +219,27 @@ Every decision appends to `ForeManLocal/data/compaction_log.jsonl`:
 Internal module layout, SSE framing details, regex list for the secret scan
 (must cover common formats), prune extraction heuristics, exact HTML/CSS
 (match aistats style), test fixtures, default caps per provider.
+
+## 11. Owner decisions (2026-11-26, answers to builder-check questions)
+
+1. **Wiring:** the router is **not** wired into `opencode.json` by this project's
+   first build. It is built and tested standalone, and wired in with the
+   overrides generator (project 2).
+2. **Unknown task / session (no `data/task.json`, stale, or shared):** **wait**,
+   don't allow cloud. The router holds the request (bounded wait, then
+   prune-only, never cloud) until the task is identified.
+3. **Billing:** **no paid or billable cloud use at all.** Only providers and
+   accounts confirmed to be on a free plan with no card on file. Caps sit
+   under each provider's free limit. Any provider that cannot be confirmed
+   free is excluded from the pool.
+
+## 12. Cloud escalation rule for the whole run (owner decision)
+
+- Try **local first**, for every task.
+- A **jury rejection** counts as a failed local attempt. After **3 failed local
+  attempts on the same task**, make **one cloud attempt** for that step.
+- After the cloud attempt completes (success or failure), **resume local** for
+  the task. Cloud is never the default for the next step.
+- Cloud attempts use only the zero-billing pool from §11, item 3.
+- Every cloud use is logged in `cloud_usage.jsonl` with the task id and reason
+  `local_failed_3x`.

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "models": [
+    {"id": "openrouter-free", "enabled": false, "base_url": "https://openrouter.ai/api/v1", "model": null, "key_name": "OPENROUTER_API_KEY", "daily_requests": 200, "daily_tokens": 2000000, "cooldown_minutes": 15, "note": "Disabled. No model id verified as $0 yet. OpenRouter activity shows paid spend on some models."},
+    {"id": "groq-free", "enabled": false, "base_url": "https://api.groq.com/openai/v1", "model": null, "key_name": "GROQ_API_KEY", "daily_requests": 200, "daily_tokens": 2000000, "cooldown_minutes": 15, "note": "Disabled. Free plan with no card not confirmed; no model id verified."},
+    {"id": "gemini-relay", "enabled": false, "base_url": "http://127.0.0.1:8200/v1", "model": "gemini-relay", "key_name": null, "daily_requests": 100, "daily_tokens": 1000000, "cooldown_minutes": 15, "note": "Disabled. Chat completions currently hang (gemini-relay TODO, Bugs). Signed-in web subscription, not a billed API."},
+    {"id": "vibe-relay", "enabled": false, "base_url": "http://127.0.0.1:8201/v1", "model": "zai-glm-5-3-flash-vibe-free", "key_name": null, "daily_requests": 100, "daily_tokens": 1000000, "cooldown_minutes": 15, "note": "Disabled. Relay health reports verified_free false; end-to-end request not yet tested."}
+  ]
+}

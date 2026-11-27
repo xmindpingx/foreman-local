@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "cloud_mode": "auto",
+  "gpu_busy_threshold_pct": 80,
+  "task_wait_seconds": 30,
+  "tiers": {"resident": true, "loaded_fm": true, "cloud": true},
+  "prune": {"keep_turns": 6, "max_chars": 6000}
+}

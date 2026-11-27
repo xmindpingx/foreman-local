@@ -1,2 +1,4 @@
 data/
 *.md.bak
+config/live/
+__pycache__/
