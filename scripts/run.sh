@@ -23,6 +23,11 @@ if [ -n "$SLUG" ] && [ "$SLUG" != "$TASK" ]; then
 fi
 
 python3 scripts/apply_overrides.py
+# The jury judges the coder phase's output, so verdicts are attributed to the model of the
+# 'general' agent (the coder), read from the generated OpenCode config.
+FM_MODEL="$(python3 -c 'import json; print(json.load(open(".opencode/opencode.json"))["agents"]["general"]["model"].split("/", 1)[-1])')"
+export FM_MODEL
+echo "jury verdicts attributed to: $FM_MODEL"
 if [ "$MODE" = auto ]; then
   if ! python3 scripts/fallback.py check > /tmp/fm_fallback.json; then
     echo "local model unavailable; run stopped (see /tmp/fm_fallback.json)" >&2
