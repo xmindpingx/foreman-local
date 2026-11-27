@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 REQUIRED_SECTIONS = ["## Files", "## Steps", "## Tests"]
-PLACEHOLDERS = ["file1", "file2", "...", "<your", "TODO"]
+PLACEHOLDERS = ["file1", "file2", "...", "<your", "TODO", "<!-- architect"]
 MIN_CHARS = 400
 
 def missing(plan_text, required_files):

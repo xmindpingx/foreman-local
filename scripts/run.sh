@@ -81,7 +81,7 @@ if [ "$MODE" = auto ]; then
   GATES="$(python3 -c 'import json; print(" ".join(json.load(open("data/task.json"))["checks"]))')"
   # The harness writes the fixed plan skeleton (Files and Tests come from the task spec). The architect only writes Steps.
   python3 "$ROOT/scripts/plan_template.py" "$RUN_DIR/data/task.json" > "$RUN_DIR/data/plan.md"
-  PLAN_MSG="Open data/plan.md. It already has the sections '## Files' and '## Tests'. Replace the one line under '## Steps' (the line starting with <!--) with 8 to 15 numbered build steps for the spec in data/task.json. Each step names the exact files it creates or edits and the command to run after it. The first step must run 'npm view expo version' and use that real version. Keep every other line exactly as it is. Write the file with the edit tool, then stop. Do not ask questions. Do not write product code in this phase."
+  PLAN_MSG="Open data/plan.md. It already has the sections '## Files' and '## Tests'. Replace the one line under '## Steps' (the line starting with <!--) with 8 to 15 numbered build steps for the spec in data/task.json. Each step names the exact files it creates or edits and the command to run after it. The first step must run 'npm view expo version' and use that real version. Create package.json first, then run 'npm install' to create package-lock.json before any 'npm ci' step, because npm ci fails without a lockfile. Keep every other line exactly as it is. Write the file with the edit tool, then stop. Do not ask questions. Do not write product code in this phase."
   for plan_try in 1 2 3; do
     echo "phase 1: plan (try $plan_try)"
     opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \
