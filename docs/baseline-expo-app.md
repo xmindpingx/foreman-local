@@ -32,7 +32,7 @@ A working Expo (React Native, TypeScript) skeleton with one codebase for iOS, An
 | G4 iOS bundle | `npx expo export --platform ios` | exit 0 (JS bundle compiles; no Xcode needed) |
 | G5 Android bundle | `npx expo export --platform android` | exit 0 (JS bundle compiles; no Android SDK needed) |
 | G6 app unit tests | `npx jest` | all pass |
-| G7 server tests | `node --test server/test` | all pass; covers features 1 to 6 |
+| G7 server tests | `node --test "server/test/*.test.js"` (Node 21 and later no longer expands a directory argument) | all pass; covers features 1 to 6 |
 | G8 end-to-end smoke | start server, run `server/test/e2e.sh` | register, verify, login, guest, change password, reset, all succeed; every step printed |
 
 Each gate writes its command and last 40 lines of output to the run folder. A gate that does not run counts as a fail.
