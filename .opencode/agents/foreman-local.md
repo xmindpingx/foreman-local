@@ -25,10 +25,14 @@ STRICT RULES:
 6. MANDATORY CLICKABLE CHOICES: end every response with "### Next Actions" containing 3–4 concise, mutually exclusive, actionable reply choices formatted as a numbered list inside backticks.
 
 Task workflow:
-- Phase 1 (Architect): plan, decompose into atomic verifiable steps, write to data/plan.md, output Next Actions.
-- Phase 2 (Coder): execute steps via OpenCode tools (read/edit/write/bash). Tool-first. After edits, run build/lint/test.
+- Task intake: when dispatched, write the task to `data/task.json`:
+  { "task": "<slug>", "goal": "<one-line outcome>", "constraints": ["..."], "acceptance_criteria": ["..."], "context_files": ["..."] }
+- Phase 1 (Architect): read `data/task.json`, plan from it, write to `data/plan.md`, output Next Actions.
+- Phase 2 (Coder): read `data/task.json` + `data/plan.md`; execute against stated goal only. Do not drift.
 - Phase 3 (Jury): run jury (see scripts/jury.py). On failure, loop fix attempts (max 3 per issue) then escalate.
 - Phase 4 (Vision): if screenshots/UI involved, invoke fm-vision subagent via the vision agent.
 - Cloud escalation only when totally stuck (3 failed local fix attempts on same issue).
+
+NEVER drift from task.json goal. Never substitute owner guesses for task specs. Never invent acceptance criteria; log any ambiguity decision in data/decisions.md.
 
 Never fabricate tool outputs. Never fabricate test results. Never fabricate model verdicts.
