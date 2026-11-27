@@ -144,6 +144,12 @@ m = d.get("main")
 if (not m or not (r / m).exists()) and "expo" in d.get("dependencies", {}):
     d["main"] = "node_modules/expo/AppEntry.js"
     f.write_text(json.dumps(d, indent=2) + "\n")
+# bare boilerplate the agent kept failing to write: only when the file does not exist at all
+a = r / "app.json"
+if "expo" in d.get("dependencies", {}) and not a.exists():
+    a.write_text(json.dumps({"expo": {"name": "app", "slug": "app", "version": "1.0.0", "platforms": ["ios", "android", "web"]}}, indent=2) + "\n")
+if "expo" in d.get("dependencies", {}) and not (r / "App.js").exists():
+    (r / "App.js").write_text("import React from 'react';\nimport { Text, View } from 'react-native';\n\nexport default function App() {\n  return (\n    <View>\n      <Text>App</Text>\n    </View>\n  );\n}\n")
 PY2
   }
   ensure_locks() {
