@@ -210,6 +210,18 @@ PY4
   }
   ensure_locks() {
     fix_json  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
+    python3 - "$RUN_DIR" <<'PY5'
+import json, pathlib, shutil, sys
+r = pathlib.Path(sys.argv[1]); f = r / "package.json"; good = r / ".pkg-good.json"
+try:
+    ok = "expo" in json.loads(f.read_text()).get("dependencies", {})
+except Exception:
+    ok = False
+if ok:
+    shutil.copyfile(f, good)  # last known good root package.json
+elif good.exists():  # the agent overwrote it with a stub that has no expo dependency: restore the last good copy
+    shutil.copyfile(good, f)
+PY5
     local d
     for d in "$RUN_DIR" "$RUN_DIR/server"; do
       if [ -f "$d/package.json" ] && { [ ! -f "$d/package-lock.json" ] \
