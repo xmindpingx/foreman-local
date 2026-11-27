@@ -21,5 +21,9 @@ class CheckPlanTests(unittest.TestCase):
         self.assertTrue(any("too short" in p for p in problems))
         self.assertIn("missing file: package.json", problems)
 
+    def test_global_install_is_rejected(self):
+        plan = GOOD + "1. Run npm install -g expo-cli\n"
+        self.assertTrue(any("banned command" in p for p in check_plan.missing(plan, [])))
+
 if __name__ == "__main__":
     unittest.main()

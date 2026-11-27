@@ -31,10 +31,10 @@ print(count)
 PY
 }
 for i in $(seq 1 "$MAX_RUNS"); do
-  bash scripts/run.sh --auto "$TASK"
-  rc=$?
+  bash scripts/run.sh --auto "$TASK" 2>&1 | while IFS= read -r line; do echo "$(date +%H:%M:%S) $line"; done
+  rc=${PIPESTATUS[0]}
   s=$(streak)
-  echo "run $i exit=$rc streak=$s"
+  echo "$(date +%H:%M:%S) run $i exit=$rc streak=$s"
   if [ "$s" -ge "$NEED" ]; then
     echo "BASELINE PASSED: $s runs in a row"
     exit 0

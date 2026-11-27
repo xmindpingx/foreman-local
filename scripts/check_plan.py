@@ -10,11 +10,13 @@ from pathlib import Path
 REQUIRED_SECTIONS = ["## Files", "## Steps", "## Tests"]
 PLACEHOLDERS = ["file1", "file2", "...", "<your", "TODO", "<!-- architect"]
 MIN_CHARS = 400
+BANNED = ["npm install -g", "npm i -g", "npm -g", "yarn global", "npm install --global"]
 
 def missing(plan_text, required_files):
     out = [f"missing section: {s}" for s in REQUIRED_SECTIONS if s not in plan_text]
     out += [f"missing file: {f}" for f in required_files if f not in plan_text]
     out += [f"placeholder text left in plan: {p}" for p in PLACEHOLDERS if p in plan_text]
+    out += [f"banned command in plan: {b}" for b in BANNED if b in plan_text]
     if len(plan_text) < MIN_CHARS:
         out.append(f"plan too short: {len(plan_text)} characters, need at least {MIN_CHARS}")
     return out
