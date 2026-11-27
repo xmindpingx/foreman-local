@@ -22,6 +22,23 @@ def ollama_get(path: str):
         return None
 
 
+def current_run(task, runs_dir=None):
+    """Name of the newest run folder for this task (runs/<task>-<time>), or None."""
+    runs_dir = runs_dir or PROJECT / "runs"
+    name = (task or {}).get("task")
+    if not name or not runs_dir.exists():
+        return None
+    folders = sorted(d.name for d in runs_dir.iterdir() if d.is_dir() and d.name.startswith(name + "-"))
+    return folders[-1] if folders else None
+
+
+def verdict_for_run(verdict, run):
+    """A verdict only shows for the run it came from. A new run starts with no verdict until it has a real PASS or FAIL."""
+    if verdict and run and verdict.get("run") != run:
+        return None
+    return verdict
+
+
 def api_state():
     tags = ollama_get("/api/tags") or {}
     ps = ollama_get("/api/ps") or {}
@@ -39,6 +56,7 @@ def api_state():
                 verdict = json.loads(lines[-1])
             except Exception:
                 verdict = None
+    verdict = verdict_for_run(verdict, current_run(task))
     loaded = ps.get("models") or []
     vram_used = 0.0
     model_name = "--"
