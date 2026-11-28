@@ -1,0 +1,8 @@
+{
+  "key": "sqlite_backup",
+  "packages": [
+    "expo-sharing",
+    "expo-document-picker"
+  ],
+  "wiring": "Call shareBackup with the database file path from a Backup button. For restore, call pickRestoreFile, then restoreBackup with a replaceDatabase that copies the picked file over the live database."
+}

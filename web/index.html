@@ -52,19 +52,6 @@
       <label for="f-goal">What the app should do <span class="hint">One sentence describing what done looks like, phrased so a check can confirm it. Default: the app installs, bundles for the web and passes its tests. A more specific example: a tab app with a to-do list and a settings screen that passes install, web export and tests.</span><input id="f-goal" value="The app installs, bundles for the web and passes its tests"></label>
       <div id="f-providers" class="checklist"></div>
       <div id="f-flow"></div>
-      <div id="f-addons" class="checklist">
-        <p class="hint">Optional add-ons. Each one works with no login and no backend. Checked add-ons are on by default; the SQLite options are unchecked until you pick them. Store data stays on the device.</p>
-        <label><input type="checkbox" value="dark_mode"> Dark mode</label>
-        <label><input type="checkbox" value="about_page"> About page</label>
-        <label><input type="checkbox" value="contact_links"> Contact links</label>
-        <label><input type="checkbox" value="image_gallery"> Image gallery</label>
-        <label><input type="checkbox" value="notifications" checked> Local notifications <span class="hint">Scheduled reminders on the device with expo-notifications. Native only; the web build skips them.</span></label>
-        <label><input type="checkbox" value="calendar" checked> Phone calendar <span class="hint">Read and write events in the phone's own calendar with expo-calendar. Native only; asks for permission.</span></label>
-        <label><input type="checkbox" value="background_tasks" checked> Background checks <span class="hint">A daily background task with expo-task-manager and expo-background-task, for rolling over missed tasks. Native only; needs a development build on Android.</span></label>
-        <label><input type="checkbox" value="sqlite_search"> Full-text search <span class="hint">Search your to-do text through an SQLite FTS5 table. Native only; the web build has no FTS.</span></label>
-        <label><input type="checkbox" value="sqlite_backup"> Backup and restore <span class="hint">Save the on-device database to a file, share it, and restore from a picked file. Uses expo-sqlite, expo-sharing and expo-document-picker.</span></label>
-        <label><input type="checkbox" value="drizzle_orm"> Typed database layer <span class="hint">Drizzle ORM over expo-sqlite with versioned migrations. Adds packages whose versions are not verified yet.</span></label>
-      </div>
       <label for="f-feature-logic">What should the app do with these features? <span class="hint">Describe the app in your own words: what it is for, what the user does, and what each chosen feature should do. For each feature the build agent works out what it needs, checks the package docs first, and writes its own logic where the docs do not cover it. gemini-relay drafts a plan from this text when you save the task.</span><textarea id="f-feature-logic" rows="4" placeholder="e.g. A restaurant prep list. Remind the cook every morning at 9 to check stock. Put prep tasks in the phone calendar. Let the cook search past tasks by any word."></textarea></label>
     </div>
     <div class="step wizard-page">

@@ -1,0 +1,8 @@
+{
+  "key": "background_tasks",
+  "packages": [
+    "expo-task-manager",
+    "expo-background-task"
+  ],
+  "wiring": "In the root layout, call setCheckHandler with the reminder check once, then call registerBackgroundCheck."
+}

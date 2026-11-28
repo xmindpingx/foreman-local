@@ -1,0 +1,5 @@
+{
+  "key": "about_page",
+  "packages": [],
+  "wiring": "The about screen is at /about. Link to it from the settings screen if the app has one."
+}

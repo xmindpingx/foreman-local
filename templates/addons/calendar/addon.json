@@ -1,0 +1,5 @@
+{
+  "key": "calendar",
+  "packages": [],
+  "wiring": "Call openCalendarLink(title, start) from the screen where a task has a start time."
+}

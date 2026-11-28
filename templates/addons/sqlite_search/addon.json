@@ -1,0 +1,5 @@
+{
+  "key": "sqlite_search",
+  "packages": [],
+  "wiring": "Call searchTodos(db, text) from the to-do list search box."
+}

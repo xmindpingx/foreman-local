@@ -1,0 +1,5 @@
+{
+  "key": "image_gallery",
+  "packages": [],
+  "wiring": "The gallery screen is at /gallery. Link to it from the settings screen if the app has one."
+}

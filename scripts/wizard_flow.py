@@ -42,7 +42,62 @@ FLOW = [
      "options": [{"value": "simple", "label": "Simple: logins, scores and saved progress in one small database"},
                  {"value": "complex", "label": "Complex: a managed database that keeps live data up to date for many players"}],
      "default": "simple", "default_when_any": {"live_shared": "complex"}},
+    # Features. Each provider question shows only when its feature is picked (show_if on "addons").
+    {"id": "addons", "ask": "Which features should the app have? Pick every one you want.", "type": "multi",
+     "options": [{"value": "dark_mode", "label": "Dark mode"},
+                 {"value": "about_page", "label": "About page"},
+                 {"value": "contact_links", "label": "Contact links"},
+                 {"value": "image_gallery", "label": "Image gallery"},
+                 {"value": "notifications", "label": "Reminders (notifications)"},
+                 {"value": "calendar", "label": "Calendar"},
+                 {"value": "background_tasks", "label": "Background check"},
+                 {"value": "sqlite_search", "label": "Search over to-dos"},
+                 {"value": "sqlite_backup", "label": "Backup and restore"}]},
+    {"id": "notify_provider", "ask": "How should reminders be sent?", "type": "choice", "default": "expo_notifications",
+     "show_if": {"id": "addons", "any": ["notifications"]},
+     "options": [{"value": "expo_notifications", "label": "On the phone with expo-notifications (no server)"},
+                 {"value": "none", "label": "Do not send notifications"}]},
+    {"id": "calendar_provider", "ask": "How should tasks reach the calendar?", "type": "choice", "default": "calendar_link",
+     "show_if": {"id": "addons", "any": ["calendar"]},
+     "options": [{"value": "calendar_link", "label": "Add-to-calendar link (opens the phone calendar; no permission needed)"}]},
+    {"id": "background_provider", "ask": "How should the reminder check run?", "type": "choice", "default": "task_manager",
+     "show_if": {"id": "addons", "any": ["background_tasks"]},
+     "options": [{"value": "task_manager", "label": "About every 12 hours in the background (expo-task-manager and expo-background-task)"}]},
+    {"id": "search_provider", "ask": "Which search should be used?", "type": "choice", "default": "sqlite_like",
+     "show_if": {"id": "addons", "any": ["sqlite_search"]},
+     "options": [{"value": "sqlite_like", "label": "SQLite LIKE search in expo-sqlite (works on native and web)"}]},
+    {"id": "backup_provider", "ask": "How should backup and restore work?", "type": "choice", "default": "sharing_picker",
+     "show_if": {"id": "addons", "any": ["sqlite_backup"]},
+     "options": [{"value": "sharing_picker", "label": "Share a copy of the database, restore from a picked file (expo-sharing, expo-document-picker)"},
+                 {"value": "file_only", "label": "Keep backups on the device only (no sharing)"}]},
+    {"id": "dark_provider", "ask": "How should dark mode be chosen?", "type": "choice", "default": "system",
+     "show_if": {"id": "addons", "any": ["dark_mode"]},
+     "options": [{"value": "system", "label": "Follow the phone setting"}]},
+    {"id": "contact_provider", "ask": "Which contact links should the app show?", "type": "choice", "default": "phone_map_web",
+     "show_if": {"id": "addons", "any": ["contact_links"]},
+     "options": [{"value": "phone_map_web", "label": "Phone, map and website (only the details you give)"},
+                 {"value": "web_only", "label": "Website only"}]},
+    {"id": "about_provider", "ask": "What should the about page show?", "type": "choice", "default": "name_description_links",
+     "show_if": {"id": "addons", "any": ["about_page"]},
+     "options": [{"value": "name_description", "label": "Name and description only"},
+                 {"value": "name_description_links", "label": "Name, description and contact links"}]},
+    {"id": "gallery_provider", "ask": "What should the gallery show?", "type": "choice", "default": "placeholders",
+     "show_if": {"id": "addons", "any": ["image_gallery"]},
+     "options": [{"value": "placeholders", "label": "Placeholder tiles (add real photos later)"}]},
 ]
+
+# The answers the feature questions save into data/task.json under feature_choices.
+FEATURE_CHOICE_IDS = ("notify_provider", "calendar_provider", "background_provider", "search_provider",
+                      "backup_provider", "dark_provider", "contact_provider", "about_provider", "gallery_provider")
+
+
+def feature_choices(body) -> dict:
+    """The provider answers the person can see, keyed by question id. Hidden questions are left out."""
+    out = {}
+    for qid in FEATURE_CHOICE_IDS:
+        if body.get(qid):
+            out[qid] = str(body[qid])
+    return out
 
 
 def _question(qid: str) -> dict:

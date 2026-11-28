@@ -5,6 +5,10 @@
 """
 import json
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import addon_placeholders  # noqa: E402
 
 ADDON_KEYS = ("dark_mode", "about_page", "contact_links", "image_gallery",
               "notifications", "calendar", "background_tasks",
@@ -13,15 +17,15 @@ SHORT = {"dark_mode": "dark", "about_page": "about", "contact_links": "contact",
          "notifications": "notify", "calendar": "cal", "background_tasks": "bg",
          "sqlite_search": "search", "sqlite_backup": "backup", "drizzle_orm": "drizzle"}
 BRIEF = {
-    "dark_mode": "Dark mode: the app follows the phone's light or dark setting.",
-    "about_page": "About page: a second screen that shows the business name and a short description.",
-    "contact_links": "Contact links: tappable links for phone, map and website. Use only details given in the task; do not invent a phone number or address.",
-    "image_gallery": "Image gallery: a screen with a grid of images in the assets folder, marked as placeholders.",
-    "notifications": "Local notifications: a scheduled reminder with expo-notifications, set on the device with no server. Native iOS and Android only; guard these calls so the web build still runs.",
-    "calendar": "Calendar: read and write events in the phone's own calendar with expo-calendar, asking for permission first. Native iOS and Android only; guard these calls so the web build still runs.",
-    "background_tasks": "Background tasks: a daily background check with expo-task-manager and expo-background-task that reschedules recurring reminders. Native only; these do not run on web and need a development build, not Expo Go on Android.",
-    "sqlite_search": "Full-text search: search the to-do records through an SQLite FTS5 table in expo-sqlite. Works on native; the prebuilt web build has no FTS, so guard it on web.",
-    "sqlite_backup": "Backup and restore: save the on-device SQLite database to a file with expo-sqlite and share it with expo-sharing, and restore from a file picked with expo-document-picker.",
+    "dark_mode": "Dark mode: the app follows the phone's light or dark setting (src/addons/theme.ts).",
+    "about_page": "About page: a screen at /about that shows the business name and description, with contact links when the person asked for them (src/app/about.tsx).",
+    "contact_links": "Contact links: tappable phone, map and website links built only from the details the person gave (src/addons/contact.ts, src/app/contact.tsx). Fill CONTACT_DETAILS in src/addons/config.ts from the description; do not invent a phone number or address.",
+    "image_gallery": "Image gallery: a screen at /gallery with a grid of placeholder tiles (src/app/gallery.tsx).",
+    "notifications": "Local notifications: scheduled reminders with expo-notifications, on the device with no server (src/addons/notifications.ts). Call scheduleReminder for each reminder; the web build skips it.",
+    "calendar": "Calendar: an add-to-calendar link that opens the phone calendar with the event filled in; no permission is asked (src/addons/calendar.ts).",
+    "background_tasks": "Background checks: a background check about every 12 hours with expo-task-manager and expo-background-task (src/addons/background.ts). Call setCheckHandler with the reminder check and registerBackgroundCheck once at app start. Native only; needs a development build on Android.",
+    "sqlite_search": "Search over to-dos: SQL LIKE search in expo-sqlite (src/addons/search.ts), with % and _ matched literally. Use the real table and column names of the to-do data.",
+    "sqlite_backup": "Backup and restore: share a copy of the on-device SQLite database with expo-sharing and restore from a file picked with expo-document-picker (src/addons/backup.ts). The app supplies replaceDatabase to restoreBackup.",
     "drizzle_orm": "Typed database layer: drizzle-orm over expo-sqlite with a schema and versioned migrations run on app start. Versions for this setup are not verified yet.",
 }
 
@@ -46,11 +50,21 @@ def variation_name(chosen) -> str:
     return "-".join(SHORT[k] for k in ADDON_KEYS if k in keys)
 
 
+def wiring_for(key: str) -> str:
+    """The one-line wiring step the model must do for this add-on (from templates/addons/<key>/addon.json)."""
+    path = Path(__file__).resolve().parent.parent / "templates" / "addons" / key / "addon.json"
+    if not path.is_file():
+        return ""
+    return json.loads(path.read_text(encoding="utf-8")).get("wiring", "")
+
+
 def addon_brief(chosen) -> str:
     keys = normalize_addons(chosen)
     if not keys:
         return ""
-    return "Add these features to the app, all with no login and no backend. Data stays on the device: " + " ".join(BRIEF[k] for k in keys)
+    wires = [wiring_for(k) for k in keys]
+    wiring = " Wire them in: " + " ".join(w for w in wires if w)
+    return addon_placeholders.brief_text() + " " + "The add-on code for these features is already in the project (src/addons and src/app; settings in src/addons/config.ts). Customize it to the description the person gave; do not rewrite it from scratch. Add these features, all with no login and no backend. Data stays on the device: " + " ".join(BRIEF[k] for k in keys) + wiring
 
 
 def feature_logic_brief(text, has_plan: bool) -> str:

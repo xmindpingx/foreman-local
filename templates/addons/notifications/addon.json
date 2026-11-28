@@ -1,0 +1,7 @@
+{
+  "key": "notifications",
+  "packages": [
+    "expo-notifications"
+  ],
+  "wiring": "Call ensureReminderPermission once before the first reminder, then scheduleReminder(title, body, reminderTime(day)) for each reminder that needs one."
+}

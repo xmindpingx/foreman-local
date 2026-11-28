@@ -1,0 +1,5 @@
+{
+  "key": "dark_mode",
+  "packages": [],
+  "wiring": "In the root layout, use pickTheme from src/addons/theme so the colour scheme follows the phone setting."
+}

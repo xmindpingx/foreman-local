@@ -82,7 +82,7 @@ GATE_COMMANDS = {
     "G1_install_app": "npm ci",
     "G3_web_bundle": "npx expo export --platform web",
     "G6_app_tests": "npx jest",
-    "G9_browser_smoke": "python3 /home/dad/projects/ForeManLocal/scripts/gate_browser_smoke.py dist",
+    "G9_browser_smoke": "python3 /home/dad/projects/ForeManLocal/scripts/gate_browser_smoke.py dist --shots shots",
 }
 # Server gates stay in code for later. They need a backend, login and SQLite, which the hello-world does not use.
 LATER_GATE_COMMANDS = {
@@ -520,6 +520,7 @@ class Handler(BaseHTTPRequestHandler):
                 "skills": skills,
                 **ident,
                 "addons": addons_chosen,
+                "feature_choices": wizard_flow.feature_choices(body),
                 "runtime": flow["runtime"],
                 "server_needs": flow["server_needs"],
                 "server_tier": flow["server_tier"],

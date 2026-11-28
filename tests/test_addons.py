@@ -74,13 +74,22 @@ class BriefTest(unittest.TestCase):
 
 
 class WizardWiringTest(unittest.TestCase):
-    def test_wizard_has_a_checkbox_per_add_on(self):
-        self.assertIn('id="f-addons"', HTML)
-        for key in addons.ADDON_KEYS:
-            self.assertIn(f'value="{key}"', HTML)
+    def test_wizard_flow_offers_each_built_add_on(self):
+        import wizard_flow
+        feature = next(q for q in wizard_flow.FLOW if q["id"] == "addons")
+        offered = {o["value"] for o in feature["options"]}
+        self.assertEqual(offered, set(addons.ADDON_KEYS) - {"drizzle_orm"})
 
-    def test_page_sends_the_checked_add_ons(self):
-        self.assertIn('addons: checkedValues("f-addons")', APP_JS)
+    def test_page_sends_the_flow_answers(self):
+        self.assertIn("...flowAnswers()", APP_JS)
+        self.assertNotIn('checkedValues("f-addons")', APP_JS)
+
+    def test_provider_questions_only_show_for_their_feature(self):
+        import wizard_flow
+        for q in wizard_flow.FLOW:
+            if q["id"].endswith("_provider"):
+                self.assertEqual(q["show_if"]["id"], "addons", q["id"])
+                self.assertTrue(q["show_if"]["any"], q["id"])
 
     def test_server_normalizes_the_request_and_rejects_unknown(self):
         self.assertEqual(serve_web.addons_from_body({"addons": ["about_page"]}), ["about_page"])

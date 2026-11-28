@@ -1,0 +1,5 @@
+{
+  "key": "contact_links",
+  "packages": [],
+  "wiring": "Fill CONTACT_DETAILS in src/addons/config.ts from the description only. The contact screen is at /contact; link to it from the settings screen."
+}

@@ -49,6 +49,17 @@ export FM_MODEL
 echo "jury verdicts attributed to: $FM_MODEL"
 # The background OpenCode service caches config; reload so the regenerated file takes effect.
 opencode reload >/dev/null 2>&1 || echo "warning: opencode reload failed; config may be stale" >&2
+# brain_prompt: every model prompt gets the SPEC (wizard goal, features, add-ons, constraints, acceptance criteria)
+# and, when the decision log is on, the brain (standing rules, avoid list, fixes) first.
+# Defined at top level so the plan phase and every gate try use it, including on a resumed run.
+brain_prompt() {
+  local spec brain=""
+  spec="$(python3 "$ROOT/scripts/spec_brief.py" "$RUN_DIR/data/task.json" "$RUN_DIR" 2>/dev/null || echo "SPEC: (unavailable)")"
+  if [ "$TASK_DECISION_LOG" = 1 ] && [ -f "$ROOT/docs/decisions/model-brain.md" ]; then
+    brain="BEFORE ANY DECISION: read the brain below first. Apply its Standing rules and do nothing listed under Avoid. If a fix in it matches your problem, use that fix before inventing one."$'\n\n'"$(cat "$ROOT/docs/decisions/model-brain.md")"$'\n\n'
+  fi
+  printf '%s%s\n\nTASK:\n%s' "$brain" "$spec" "$1"
+}
 
 if [ "$MODE" = auto ]; then
   if ! python3 scripts/fallback.py check > /tmp/fm_fallback.json; then
@@ -126,6 +137,8 @@ if [ "$MODE" = auto ]; then
   fi
   # The wizard's app name goes into the generated app (app.json name and slug, package.json name). No-op without app_name.
   python3 "$ROOT/scripts/app_identity.py" "$RUN_DIR" "$RUN_DIR/data/task.json" || ev run warn "could not apply the app name"
+  # The chosen add-ons are copied in and their packages installed, before the plan is written.
+  python3 "$ROOT/scripts/apply_addons.py" "$RUN_DIR" "$RUN_DIR/data/task.json" || ev run warn "could not apply the add-ons; see data/addons-applied.json"
   # Phase 1: the architect (foreman-local, FM_architect) writes the plan only. The plan is checked
   # (scripts/check_plan.py) and sent back up to 2 times with the list of problems.
   if [ -z "$RESUME" ]; then
@@ -140,10 +153,7 @@ if [ "$MODE" = auto ]; then
   if ! has_server_gates; then
     PLAN_MSG="Read data/task.json. Write data/steps.md containing only 6 to 10 numbered build steps for a hello-world Expo app (the official default template is already copied into this folder). Each step names the exact files it edits and the command to run after it. Step 1 must read the expo version already pinned in package.json (the template pins it: use that version; do not run npm view and do not pick a newer one). Later steps run 'npm install' to refresh package-lock.json before any 'npm ci' step, and run the gate commands in data/task.json. No login, no registration, no database, no server. $ADDON_BRIEF Never use global installs or anything outside this run folder. Nothing else in the file. Write it with the write tool, then stop. Do not ask questions. Do not write product code in this phase. Do not write any other file."
   fi
-  if [ "$TASK_DECISION_LOG" = 1 ] && [ -f "$ROOT/docs/decisions/model-brain.md" ]; then
-    # The plan is where the architect makes its decisions, so it gets the brain too, not only failing gates.
-    PLAN_MSG="$PLAN_MSG"$'\n\n'"Decisions from earlier fixes (read before you write steps; do not plan anything listed under avoid):"$'\n'"$(cat "$ROOT/docs/decisions/model-brain.md")"
-  fi
+  PLAN_MSG="$(brain_prompt "$PLAN_MSG")"  # the architect decides the plan, so the brain comes first
   for plan_try in 1 2 3; do
     echo "phase 1: plan (try $plan_try)"
     opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \
@@ -421,7 +431,7 @@ PY
   run_try() {  # $1 = prompt, $2 = log file. One opencode try. A question phrase that stays in the newest output for OFFTRACK_SECS seconds stops the try (WATCH_KILLED=1).
     local pid now started=0
     WATCH_KILLED=0
-    ( cd "$RUN_DIR" && exec env NPM_CONFIG_FUND=false NPM_CONFIG_UPDATE_NOTIFIER=false timeout 900 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$1" < /dev/null ) > "$2" 2>&1 &
+    ( cd "$RUN_DIR" && exec env NPM_CONFIG_FUND=false NPM_CONFIG_UPDATE_NOTIFIER=false timeout 900 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$(brain_prompt "$1")" < /dev/null ) > "$2" 2>&1 &
     pid=$!
     while kill -0 "$pid" 2>/dev/null; do
       sleep 1
@@ -522,10 +532,7 @@ RULES: nobody can answer questions, so never ask the user anything; act and run 
 RECIPE (follow it exactly, writing every file with the Write tool):
 $(cat "$ROOT/skills/foreman-express-server/SKILL.md")" ;;
         esac
-        if [ "$TASK_DECISION_LOG" = 1 ] && [ -f "$ROOT/docs/decisions/model-brain.md" ]; then
-          GMSG="$GMSG"$'\n\n'"Decisions from earlier fixes (read before you edit; do not repeat the avoid items):"$'\n'"$(cat "$ROOT/docs/decisions/model-brain.md")"
-        fi
-        run_try "$GMSG" "$RUN_DIR/gate-$GNAME-try$try.log"
+        run_try "$GMSG" "$RUN_DIR/gate-$GNAME-try$try.log"  # run_try puts the brain first
         AFTER="$(gate_snapshot)"
         if [ "$WATCH_KILLED" = 1 ]; then OFFTRACK=1; echo "  [$GNAME] watchdog stopped try $try: off-track for ${OFFTRACK_SECS}s"; fi
         if grep -qiE "$OFFTRACK_PAT" "$RUN_DIR/gate-$GNAME-try$try.log"; then
@@ -554,6 +561,8 @@ $(cat "$ROOT/skills/foreman-express-server/SKILL.md")" ;;
     if python3 "$ROOT/scripts/jury.py" --workdir "$RUN_DIR" --model "$FM_MODEL"; then
       echo "RUN PASS after round $round: $RUN_DIR"
       ev run done "RUN PASS after round $round"
+      # The wizard's vision option: the vision model reads the saved screenshots against the spec (audit, not a gate).
+      python3 "$ROOT/scripts/vision_audit.py" "$RUN_DIR" || ev run warn "vision audit failed; see vision-review.md"
       exit 0
     fi
   done

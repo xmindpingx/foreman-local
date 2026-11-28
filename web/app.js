@@ -136,8 +136,7 @@ function flowAnswers() {
 function buildBody() {
   return {
     app_name: val("f-appname"),
-    addons: checkedValues("f-addons"),
-    ...flowAnswers(),
+    ...flowAnswers(),  // the features question (addons) and the provider questions come from the flow
     task: val("f-slug"),
     goal: val("f-goal"),
     feature_logic: val("f-feature-logic"),

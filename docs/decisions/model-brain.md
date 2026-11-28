@@ -1,5 +1,19 @@
 # Model brain: fixes, causes and what to avoid
 
+## Check before any decision (read first; every plan, edit and gate try gets this)
+
+Standing rules. Each one came from a run that broke:
+- Expo Router apps: package.json "main" is "expo-router/entry". Never "node_modules/expo/AppEntry.js" (React #418, notes 3 and 4).
+- Web output is "single" in app.json. Static output still crashed with #418.
+- expo-sqlite on web needs "wasm" in metro.config.js assetExts, or the export fails.
+- A run is PASS only when every gate in task.json passes, and the browser gate G9_browser_smoke must be one of them. G1, G3 and G6 alone passed a crashing app (note 4).
+- Plan the chosen add-ons and feature logic by name. Features live in src/app and src/components, not App.js. A plan that is only the template steps is rejected.
+- A chosen add-on or feature with no code and no test is not done. Template-only output is not a pass.
+- Gate keys starting G7_ go to the server recipe in run.sh. The browser gate is G9_browser_smoke.
+- Run "npm install" before any "npm ci" when there is no package-lock.json yet.
+- Stop a process by explicit PID. pkill -f on a pattern that appears in the shell's own command line killed the shell and the wizard server (2026-11-28).
+- Ports 8092, 8095 and 8097 may be taken by other projects. Check with ss -ltnp before binding.
+
 This is the only fix record. scripts/run.sh appends it to the prompt for every gate try when the task's decision_log option is on. Raw evidence stays in data/mistakes.jsonl (gitignored; "row N" below means line N there). Open gate issues go to runs/bug-tracker.jsonl.
 
 ## Fixed and in place

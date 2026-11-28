@@ -154,7 +154,7 @@ class AppGatesTest(unittest.TestCase):
     def test_browser_smoke_gate_runs_after_the_web_export(self):
         got = serve_web.checks_for(["G9_browser_smoke"])
         self.assertEqual(list(got), ["G3_web_bundle", "G9_browser_smoke"])
-        self.assertTrue(got["G9_browser_smoke"].endswith("gate_browser_smoke.py dist"))
+        self.assertTrue(got["G9_browser_smoke"].endswith("gate_browser_smoke.py dist --shots shots"))
         self.assertNotIn("G7_server_tests", got)
 
     def test_server_gates_are_kept_but_not_offered(self):
