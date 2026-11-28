@@ -63,8 +63,7 @@ def cli(argv=None, log_path=None, out=None) -> int:
     order = br.ORDER[args.platform]
     if args.dry_run:
         print(" -> ".join(order), file=out)
-        br.record_event(log, args.platform, order[0], "start", "dry run")
-        br.record_event(log, args.platform, "-", "stop", "dry run")
+        br.record_event(log, args.platform, "-", "stop", "dry run: nothing built")
         return 0
     return main(args.platform, run_service, log)
 

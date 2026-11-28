@@ -19,7 +19,9 @@ class TestDryRun(unittest.TestCase):
             self.assertEqual(rc, 0)
             text = out.getvalue()
             self.assertLess(text.index("expo-eas"), text.index("codemagic"))
-            self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 2)
+            import json
+            events = [json.loads(l)["event"] for l in log.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(events, ["stop"])
 
 
 if __name__ == "__main__":
