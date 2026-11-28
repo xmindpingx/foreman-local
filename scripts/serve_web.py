@@ -18,6 +18,119 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notify import console_token  # noqa: E402
 
 WEB = Path("/home/dad/projects/ForeManLocal/web")
+
+# Starter boilerplates offered in the wizard. rnr-starter is the default for the baseline app.
+STARTERS = {
+    "rnr-starter": {"label": "rnr-starter (50+ UI components)", "providers": {}},
+    "obytes": {"label": "Obytes Starter (auth store, React Query, Maestro)",
+               "providers": {"styling": ["nativewind", "uniwind"], "forms": ["react-hook-form-zod", "tanstack-form-zod"]}},
+    "expo-agent-templates": {"label": "expo/agent-templates (official, agent rules)", "providers": {}},
+    "ignite": {"label": "Ignite (CLI generators, MMKV)",
+               "providers": {"navigation": ["react-navigation", "expo-router"]}},
+    "create-expo-stack": {"label": "Create Expo Stack (npx rn-new)",
+                          "providers": {"auth": ["supabase", "firebase"], "styling": ["nativewind", "tamagui"]}},
+    "create-t3-turbo": {"label": "Create T3 Turbo (Next.js + Expo monorepo)",
+                        "providers": {"auth": ["better-auth"], "orm": ["drizzle"]}},
+    "expo-local-first": {"label": "Expo Local First / NativeLaunch (sync, paywalls)",
+                         "providers": {"payments": ["revenuecat"]}},
+    "craft-rn": {"label": "Craft React Native (copy-paste screens)", "providers": {}},
+}
+BOILERPLATE_OPTIONS = tuple(STARTERS)
+DEFAULT_BOILERPLATE = "rnr-starter"
+
+
+def normalize_providers(starter, value) -> dict:
+    """Provider choice per group for a starter; the first option when not given; ValueError when unknown."""
+    groups = STARTERS[starter]["providers"]
+    value = value or {}
+    unknown = [g for g in value if g not in groups]
+    if unknown:
+        raise ValueError(f"unknown provider group for {starter}: " + ", ".join(unknown))
+    chosen = {}
+    for group, options in groups.items():
+        pick = value.get(group) or options[0]
+        if pick not in options:
+            raise ValueError(f"not an allowed {group} provider: {pick}")
+        chosen[group] = pick
+    return chosen
+
+
+def normalize_boilerplate(value) -> str:
+    """Return the chosen starter, the default when none is given, or raise ValueError for an unknown one."""
+    if not value:
+        return DEFAULT_BOILERPLATE
+    if value not in BOILERPLATE_OPTIONS:
+        raise ValueError(f"unknown boilerplate: {value}")
+    return value
+
+
+SKILLS_DIR = Path("/home/dad/projects/ForeManLocal/skills")
+SKILL_DEFAULTS = Path("/home/dad/projects/ForeManLocal/config/skill-defaults.json")
+GATE_OPTIONS = ("G1_install_server", "G7_server_tests", "G8_e2e")
+MODEL_OPTIONS = ("FM_architect", "FM_coder", "FM_qwen3", "FM_qwen3_ablit")
+CONTEXT_OPTIONS = (8192, 16384, 24576, 32768)
+
+
+def normalize_choice(value, options, default):
+    """Return value if it is one of options, the default when empty, else raise ValueError."""
+    if value in (None, ""):
+        return default
+    if value not in options:
+        raise ValueError(f"not an allowed choice: {value}")
+    return value
+
+
+def normalize_int(value, lo: int, hi: int, default: int) -> int:
+    """Return an integer within lo..hi, the default when empty, else raise ValueError."""
+    if value in (None, ""):
+        return default
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"not a number: {value}")
+    if not lo <= n <= hi:
+        raise ValueError(f"{n} is outside {lo}-{hi}")
+    return n
+
+
+def list_skills(skills_dir=None) -> list:
+    """Names of the skill folders (each holding a SKILL.md)."""
+    d = Path(skills_dir) if skills_dir else SKILLS_DIR
+    if not d.is_dir():
+        return []
+    return sorted(p.name for p in d.iterdir() if (p / "SKILL.md").is_file())
+
+
+def load_skill_defaults(path=None) -> list:
+    """Default skill selection from config; empty until a successful run sets it."""
+    p = Path(path) if path else SKILL_DEFAULTS
+    if not p.is_file():
+        return []
+    return list(json.loads(p.read_text(encoding="utf-8")).get("skills", []))
+
+
+def normalize_skills(value, available, defaults) -> list:
+    """Explicit list must name existing skills. When absent, use the defaults that still exist."""
+    if value is None:
+        return [s for s in defaults if s in available]
+    chosen = list(value)
+    unknown = [s for s in chosen if s not in available]
+    if unknown:
+        raise ValueError("unknown skills: " + ", ".join(unknown))
+    return chosen
+
+
+def normalize_gates(value) -> list:
+    """All gates when absent; otherwise a non-empty list of known gates."""
+    if value is None:
+        return list(GATE_OPTIONS)
+    chosen = list(value)
+    if not chosen:
+        raise ValueError("pick at least one gate")
+    unknown = [g for g in chosen if g not in GATE_OPTIONS]
+    if unknown:
+        raise ValueError("unknown gates: " + ", ".join(unknown))
+    return chosen
 PROJECT = Path("/home/dad/projects/ForeManLocal")
 TASK = PROJECT / "data" / "task.json"
 VERDICTS = PROJECT / "data" / "jury_verdicts.jsonl"
@@ -264,6 +377,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, (WEB / "runs.html").read_text().replace("__CONSOLE_TOKEN__", console_token()), "text/html")
         elif url.path == "/api/runs":
             self._send(200, json.dumps(api_runs()))
+        elif url.path == "/api/skills":
+            self._send(200, json.dumps({"skills": list_skills(), "defaults": load_skill_defaults(), "starters": [{"id": k, "label": v["label"], "providers": v["providers"]} for k, v in STARTERS.items()], "gates": list(GATE_OPTIONS), "models": list(MODEL_OPTIONS), "contexts": list(CONTEXT_OPTIONS)}))
         elif url.path == "/api/health":
             try:
                 self._send(200, json.dumps(api_health()))
@@ -285,7 +400,31 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/task":
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}")
+            try:
+                boilerplate = normalize_boilerplate(body.get("boilerplate"))
+                providers = normalize_providers(boilerplate, body.get("boilerplate_providers"))
+                architect = normalize_choice(body.get("architect_model"), MODEL_OPTIONS, "FM_architect")
+                coder = normalize_choice(body.get("coder_model"), MODEL_OPTIONS, "FM_coder")
+                context = normalize_int(body.get("context_size"), 8192, 32768, 24576)
+                if context not in CONTEXT_OPTIONS:
+                    raise ValueError(f"not an allowed context size: {context}")
+                tries = normalize_int(body.get("gate_tries"), 1, 5, 3)
+                offtrack = normalize_int(body.get("offtrack_secs"), 1, 60, 5)
+                gates = normalize_gates(body.get("gates"))
+                skills = normalize_skills(body.get("skills"), list_skills(), load_skill_defaults())
+            except ValueError as e:
+                return self._send(400, json.dumps({"ok": False, "error": str(e)}))
             task = {
+                "boilerplate": boilerplate,
+                "boilerplate_providers": providers,
+                "self_document": bool(body.get("self_document", False)),
+                "architect_model": architect,
+                "coder_model": coder,
+                "context_size": context,
+                "gate_tries": tries,
+                "offtrack_secs": offtrack,
+                "gates": gates,
+                "skills": skills,
                 "task": body.get("task") or "demo-task",
                 "goal": body.get("goal") or "",
                 "constraints": body.get("constraints") or [],

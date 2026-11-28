@@ -33,5 +33,105 @@ class RunVerdictTest(unittest.TestCase):
                 (Path(d) / n).mkdir()
             self.assertEqual(serve_web.current_run({"task": "expo-baseline"}, Path(d)), "expo-baseline-20261127-000009")
 
+class BoilerplateTest(unittest.TestCase):
+    def test_default_is_rnr_starter(self):
+        self.assertEqual(serve_web.normalize_boilerplate(""), "rnr-starter")
+        self.assertEqual(serve_web.normalize_boilerplate(None), "rnr-starter")
+
+    def test_known_option_is_kept(self):
+        self.assertEqual(serve_web.normalize_boilerplate("obytes"), "obytes")
+
+    def test_unknown_option_is_rejected(self):
+        with self.assertRaises(ValueError):
+            serve_web.normalize_boilerplate("made-up-starter")
+
+
+class WizardFieldsTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        for name in ("alpha", "beta"):
+            (root / name).mkdir()
+            (root / name / "SKILL.md").write_text("# x\n", encoding="utf-8")
+        (root / "not-a-skill").mkdir()
+        self.skills_dir = root
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_choice_default_and_reject(self):
+        self.assertEqual(serve_web.normalize_choice("", ("a", "b"), "a"), "a")
+        self.assertEqual(serve_web.normalize_choice("b", ("a", "b"), "a"), "b")
+        with self.assertRaises(ValueError):
+            serve_web.normalize_choice("zzz", ("a", "b"), "a")
+
+    def test_int_bounds(self):
+        self.assertEqual(serve_web.normalize_int("4", 1, 5, 3), 4)
+        self.assertEqual(serve_web.normalize_int(None, 1, 5, 3), 3)
+        with self.assertRaises(ValueError):
+            serve_web.normalize_int("9", 1, 5, 3)
+        with self.assertRaises(ValueError):
+            serve_web.normalize_int("x", 1, 5, 3)
+
+    def test_list_skills_only_dirs_with_skill_md(self):
+        self.assertEqual(serve_web.list_skills(self.skills_dir), ["alpha", "beta"])
+
+    def test_skills_default_from_file_and_drop_missing(self):
+        defaults = ["alpha", "gone"]
+        self.assertEqual(serve_web.normalize_skills(None, ["alpha", "beta"], defaults), ["alpha"])
+
+    def test_skills_explicit_must_exist(self):
+        self.assertEqual(serve_web.normalize_skills(["beta"], ["alpha", "beta"], []), ["beta"])
+        with self.assertRaises(ValueError):
+            serve_web.normalize_skills(["nope"], ["alpha", "beta"], [])
+
+    def test_gates_default_all_and_need_one(self):
+        self.assertEqual(serve_web.normalize_gates(None), list(serve_web.GATE_OPTIONS))
+        with self.assertRaises(ValueError):
+            serve_web.normalize_gates([])
+        with self.assertRaises(ValueError):
+            serve_web.normalize_gates(["G99"])
+
+
+class StarterProvidersTest(unittest.TestCase):
+    def test_feature_specific_starters_are_offered(self):
+        for sid in ("create-t3-turbo", "expo-local-first", "craft-rn", "create-expo-stack"):
+            self.assertIn(sid, serve_web.BOILERPLATE_OPTIONS)
+
+    def test_default_providers_are_first_choice(self):
+        self.assertEqual(serve_web.normalize_providers("create-expo-stack", None),
+                         {"auth": "supabase", "styling": "nativewind"})
+
+    def test_provider_choice_is_kept(self):
+        got = serve_web.normalize_providers("create-expo-stack", {"auth": "firebase"})
+        self.assertEqual(got["auth"], "firebase")
+
+    def test_unknown_provider_choice_rejected(self):
+        with self.assertRaises(ValueError):
+            serve_web.normalize_providers("create-expo-stack", {"auth": "nope"})
+
+    def test_unknown_provider_group_rejected(self):
+        with self.assertRaises(ValueError):
+            serve_web.normalize_providers("create-expo-stack", {"db": "x"})
+
+    def test_starter_without_providers_gives_empty(self):
+        self.assertEqual(serve_web.normalize_providers("craft-rn", None), {})
+
+
+class IgniteObytesOptionsTest(unittest.TestCase):
+    def test_ignite_navigation_choices(self):
+        self.assertEqual(serve_web.STARTERS["ignite"]["providers"]["navigation"], ["react-navigation", "expo-router"])
+        self.assertEqual(serve_web.normalize_providers("ignite", {"navigation": "expo-router"})["navigation"], "expo-router")
+
+    def test_obytes_styling_forms_choices(self):
+        self.assertEqual(serve_web.STARTERS["obytes"]["providers"]["styling"], ["nativewind", "uniwind"])
+        self.assertEqual(serve_web.STARTERS["obytes"]["providers"]["forms"], ["react-hook-form-zod", "tanstack-form-zod"])
+
+    def test_obytes_rejects_unlisted_styling(self):
+        with self.assertRaises(ValueError):
+            serve_web.normalize_providers("obytes", {"styling": "custom-stylesheet"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -38,37 +38,60 @@
 <main>
   <section class="panel wizard" id="panel-wizard">
     <h2>Wizard: New Overnight Task</h2>
-    <div class="step">
-      <h3>Step 1 — Task basics</h3>
+    <div class="wizard-nav">
+      <button type="button" id="btn-back">Back</button>
+      <span id="page-label"></span>
+      <button type="button" id="btn-next">Next</button>
+    </div>
+    <div class="step wizard-page">
+      <h3>Task basics</h3>
       <label for="f-slug">Task slug <span class="hint">Short lowercase identifier, used in logs and decisions (e.g. todo-smoke).</span><input id="f-slug" placeholder="demo-task"></label>
       <label for="f-goal">Goal <span class="hint">One-line, specific, testable outcome the task must achieve.</span><input id="f-goal" placeholder="One-line outcome..."></label>
+      <label for="f-boilerplate">Starter boilerplate <span class="hint">The base the app is built from. rnr-starter is the default.</span><select id="f-boilerplate"><option value="rnr-starter" selected>rnr-starter (50+ UI components)</option><option value="obytes">Obytes Starter (auth store, React Query, Maestro)</option><option value="expo-agent-templates">expo/agent-templates (official, agent rules)</option><option value="ignite">Ignite (CLI generators, MMKV)</option><option value="create-expo-stack">Create Expo Stack (npx rn-new)</option><option value="create-t3-turbo">Create T3 Turbo (Next.js + Expo monorepo)</option><option value="expo-local-first">Expo Local First / NativeLaunch (sync, paywalls)</option><option value="craft-rn">Craft React Native (copy-paste screens)</option></select></label>
+      <div id="f-providers" class="checklist"></div>
     </div>
-    <div class="step">
-      <h3>Step 2 — Constraints & acceptance criteria</h3>
+    <div class="step wizard-page">
+      <h3>Constraints & acceptance criteria</h3>
       <div><label for="f-constraints">Constraints <span class="hint">One per line — what must NOT be done or must be respected.</span><textarea id="f-constraints" rows="3"></textarea></label></div>
       <div><label for="f-criteria">Acceptance criteria <span class="hint">One per line — how success is verified.</span><textarea id="f-criteria" rows="3"></textarea></label></div>
     </div>
-    <div class="step">
-      <h3>Step 3 — Context files</h3>
+    <div class="step wizard-page">
+      <h3>Context files</h3>
       <div><label for="f-context">Context files <span class="hint">One per line — repo files the agent may read.</span><input id="f-context" placeholder="/path/to/file.py"></label></div>
     </div>
-    <div class="step">
-      <h3>Step 4 — Execution defaults</h3>
+    <div class="step wizard-page">
+      <h3>Execution</h3>
       <label for="f-build">Build command <span class="hint">Shell command proving the build works (e.g. python3 -m py_compile x.py). Empty if N/A.</span><input id="f-build" placeholder="npm run build"></label>
       <label for="f-lint">Lint command <span class="hint">Shell command for linting. Empty if N/A.</span><input id="f-lint" placeholder="npm run lint"></label>
       <label for="f-test">Test command <span class="hint">Shell command that runs the test suite — required for the jury verdict.</span><input id="f-test" placeholder="npm test"></label>
       <label for="f-attempts">Max fix attempts (1-10) <span class="hint">Jury fix-loop cap per failed check.</span><input id="f-attempts" type="number" min="1" max="10" value="3"></label>
-      <label for="f-cloud">Cloud escalation on stuck <span class="hint">Yes/No — OFF for local-only testing.</span><input id="f-cloud" value="no"></label>
-      <label for="f-vision">Vision audit <span class="hint">Yes/No — on only when screenshots/UI work is expected.</span><input id="f-vision" value="yes"></label>
-      <label for="f-autonomy">Overnight autonomy zero-pause <span class="hint">Yes/No — agent must never stop to ask.</span><input id="f-autonomy" value="yes"></label>
+      <label for="f-tries">Tries per gate (1-5) <span class="hint">Agent tries before a gate is marked failed.</span><input id="f-tries" type="number" min="1" max="5" value="3"></label>
+      <label for="f-offtrack">Off-track timeout, seconds (1-60) <span class="hint">How long a reply can go without tool use before it is reset.</span><input id="f-offtrack" type="number" min="1" max="60" value="5"></label>
+      <div><span class="hint">Gates to run — untick any to skip.</span><div id="f-gates" class="checklist"></div></div>
+    </div>
+    <div class="step wizard-page">
+      <h3>Models & safety</h3>
+      <label for="f-architect">Architect model <span class="hint">Plans and reviews.</span><select id="f-architect"><option value="FM_architect" selected>FM_architect</option><option value="FM_coder">FM_coder</option><option value="FM_qwen3">FM_qwen3</option><option value="FM_qwen3_ablit">FM_qwen3_ablit</option></select></label>
+      <label for="f-coder">Coder model <span class="hint">Writes the code.</span><select id="f-coder"><option value="FM_architect">FM_architect</option><option value="FM_coder" selected>FM_coder</option><option value="FM_qwen3">FM_qwen3</option><option value="FM_qwen3_ablit">FM_qwen3_ablit</option></select></label>
+      <label for="f-context-size">Context size <span class="hint">Tokens the model keeps in memory.</span><select id="f-context-size"><option value="8192">8192</option><option value="16384">16384</option><option value="24576" selected>24576</option><option value="32768">32768</option></select></label>
+      <label for="f-cloud">Cloud escalation on stuck <span class="hint">Off for local-only testing.</span><select id="f-cloud"><option value="no" selected>no</option><option value="yes">yes</option></select></label>
+      <label for="f-vision">Vision audit <span class="hint">On only when screenshots or UI work is expected.</span><select id="f-vision"><option value="yes" selected>yes</option><option value="no">no</option></select></label>
+      <label for="f-autonomy">Overnight autonomy zero-pause <span class="hint">Agent must never stop to ask.</span><select id="f-autonomy"><option value="yes" selected>yes</option><option value="no">no</option></select></label>
+      <label><input type="checkbox" id="f-selfdoc"> Make the boilerplate self-documenting for OpenCode <span class="hint">Copies the starter's conventions to AGENTS.md and lists its UI, state and API primitives, so the model reuses them.</span></label>
       <label for="f-branch">Target branch <span class="hint">Git branch for the overnight commit.</span><input id="f-branch" value="main"></label>
+      <div class="routing">Architect and coder as chosen above · Vision → FM_VISION (auto-split by VRAM budget)</div>
     </div>
-    <div class="step">
-      <h3>Step 5 — Model routing (auto)</h3>
-      <div class="routing">Architect → FM_architect · Coder → FM_coder · Vision → FM_VISION (auto-split by VRAM budget)</div>
+    <div class="step wizard-page">
+      <h3>Skills the model may load</h3>
+      <span class="hint">Ticked skills are the only ones the run gets. No defaults are set yet, so nothing is ticked until a successful run sets them.</span>
+      <div id="f-skills" class="checklist"></div>
     </div>
-    <button id="btn-generate">Generate Task</button>
-    <pre id="task-out">{}</pre>
+    <div class="step wizard-page">
+      <h3>Review</h3>
+      <pre id="review-out">{}</pre>
+      <button id="btn-generate">Generate Task</button>
+      <pre id="task-out">{}</pre>
+    </div>
   </section>
 
   <section class="panel state" id="panel-state">

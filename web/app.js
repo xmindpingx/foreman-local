@@ -32,27 +32,134 @@ async function poll() {
   }
 }
 
-document.getElementById("btn-generate").addEventListener("click", async () => {
-  const body = {
-    task: document.getElementById("f-slug").value,
-    goal: document.getElementById("f-goal").value,
-    constraints: document.getElementById("f-constraints").value.split("\n").map(s => s.trim()).filter(Boolean),
-    acceptance_criteria: document.getElementById("f-criteria").value.split("\n").map(s => s.trim()).filter(Boolean),
-    context_files: document.getElementById("f-context").value.split("\n").map(s => s.trim()).filter(Boolean),
-    build: document.getElementById("f-build").value,
-    lint: document.getElementById("f-lint").value,
-    test: document.getElementById("f-test").value,
-    max_fix_attempts: parseInt(document.getElementById("f-attempts").value) || 3,
-    cloud_escalation: document.getElementById("f-cloud").value.trim().toLowerCase() !== "no",
-    vision_audit: document.getElementById("f-vision").value.trim().toLowerCase() !== "no",
-    overnight_autonomy: document.getElementById("f-autonomy").value.trim().toLowerCase() !== "no",
-    target_branch: document.getElementById("f-branch").value || "main",
+const PAGE_LABELS = ["Task basics", "Constraints", "Context files", "Execution", "Models & safety", "Skills", "Review"];
+const pages = Array.from(document.querySelectorAll(".wizard-page"));
+let page = 0;
+
+function showPage(i) {
+  page = Math.max(0, Math.min(pages.length - 1, i));
+  pages.forEach((el, k) => { el.style.display = k === page ? "" : "none"; });
+  document.getElementById("page-label").textContent = `${page + 1} of ${pages.length} · ${PAGE_LABELS[page]}`;
+  document.getElementById("btn-back").disabled = page === 0;
+  document.getElementById("btn-next").style.display = page === pages.length - 1 ? "none" : "";
+  if (page === pages.length - 1) renderReview();
+}
+document.getElementById("btn-back").addEventListener("click", () => showPage(page - 1));
+document.getElementById("btn-next").addEventListener("click", () => showPage(page + 1));
+
+function val(id) { return document.getElementById(id).value; }
+function lines(id) { return val(id).split("\n").map(s => s.trim()).filter(Boolean); }
+function checkedValues(containerId) {
+  return Array.from(document.querySelectorAll(`#${containerId} input[type=checkbox]:checked`)).map(b => b.value);
+}
+
+function buildBody() {
+  return {
+    task: val("f-slug"),
+    goal: val("f-goal"),
+    boilerplate: val("f-boilerplate"),
+    constraints: lines("f-constraints"),
+    acceptance_criteria: lines("f-criteria"),
+    context_files: lines("f-context"),
+    build: val("f-build"),
+    lint: val("f-lint"),
+    test: val("f-test"),
+    max_fix_attempts: parseInt(val("f-attempts")) || 3,
+    gate_tries: parseInt(val("f-tries")) || 3,
+    offtrack_secs: parseInt(val("f-offtrack")) || 5,
+    gates: checkedValues("f-gates"),
+    architect_model: val("f-architect"),
+    coder_model: val("f-coder"),
+    context_size: parseInt(val("f-context-size")) || 24576,
+    cloud_escalation: val("f-cloud") !== "no",
+    vision_audit: val("f-vision") !== "no",
+    overnight_autonomy: val("f-autonomy") !== "no",
+    target_branch: val("f-branch") || "main",
+    skills: checkedValues("f-skills"),
+    boilerplate_providers: providerChoices(),
+    self_document: document.getElementById("f-selfdoc").checked,
   };
-  const r = await fetch("/api/task", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+function renderReview() {
+  document.getElementById("review-out").textContent = JSON.stringify(buildBody(), null, 2);
+}
+
+let STARTER_MAP = {};
+
+function fillStarters(starters) {
+  const sel = document.getElementById("f-boilerplate");
+  sel.innerHTML = "";
+  starters.forEach(s => {
+    STARTER_MAP[s.id] = s;
+    const o = document.createElement("option");
+    o.value = s.id;
+    o.textContent = s.label;
+    o.selected = s.id === "rnr-starter";
+    sel.appendChild(o);
+  });
+  sel.addEventListener("change", renderProviders);
+  renderProviders();
+}
+
+function renderProviders() {
+  const box = document.getElementById("f-providers");
+  box.innerHTML = "";
+  const s = STARTER_MAP[val("f-boilerplate")];
+  if (!s) return;
+  Object.entries(s.providers).forEach(([group, options]) => {
+    const label = document.createElement("label");
+    label.textContent = group + " provider ";
+    const sel = document.createElement("select");
+    sel.dataset.group = group;
+    options.forEach(o => {
+      const op = document.createElement("option");
+      op.value = o;
+      op.textContent = o;
+      sel.appendChild(op);
+    });
+    label.appendChild(sel);
+    box.appendChild(label);
+  });
+}
+
+function providerChoices() {
+  const out = {};
+  document.querySelectorAll("#f-providers select").forEach(s => { out[s.dataset.group] = s.value; });
+  return out;
+}
+
+function fillChecklist(containerId, options, selected) {
+  const box = document.getElementById(containerId);
+  box.innerHTML = "";
+  options.forEach(opt => {
+    const label = document.createElement("label");
+    const box1 = document.createElement("input");
+    box1.type = "checkbox";
+    box1.value = opt;
+    box1.checked = selected.includes(opt);
+    label.appendChild(box1);
+    label.appendChild(document.createTextNode(" " + opt));
+    box.appendChild(label);
+  });
+}
+
+async function loadOptions() {
+  const r = await fetch("/api/skills", { cache: "no-store" });
   const d = await r.json();
-  document.getElementById("task-out").textContent = JSON.stringify(d.task, null, 2);
+  fillStarters(d.starters);
+  fillChecklist("f-gates", d.gates, d.gates);
+  fillChecklist("f-skills", d.skills, d.defaults);
+}
+
+document.getElementById("btn-generate").addEventListener("click", async () => {
+  const r = await fetch("/api/task", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(buildBody()) });
+  const d = await r.json();
+  document.getElementById("task-out").textContent = JSON.stringify(d.ok === false ? { error: d.error } : d.task, null, 2);
   poll();
 });
 
+showPage(0);
+loadOptions().catch(err => { document.getElementById("task-out").textContent = "could not load options: " + err; });
 setInterval(poll, 3000);
 poll();
