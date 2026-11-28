@@ -39,7 +39,7 @@ python3 scripts/apply_overrides.py
 # Counted tries per gate come from the task (gate_tries, 1 to 5; default 3). Off-track replies count as tries too.
 GATE_TRIES="$(python3 -c 'import json; print(min(5, max(1, int(json.load(open("data/task.json")).get("gate_tries", 3)))))')"
 # Harness options from the wizard (data/task.json). Tasks written before these existed keep the old defaults.
-eval "$(python3 -c 'import json; t = json.load(open("data/task.json")); print("TASK_OFFTRACK=%d" % int(t.get("offtrack_secs", 5))); print("TASK_FALLBACK=%d" % (1 if t.get("harness_fallback", True) else 0)); print("TASK_DECISION_LOG=%d" % (1 if t.get("decision_log", True) else 0))')"
+eval "$(python3 -c 'import json; t = json.load(open("data/task.json")); print("TASK_OFFTRACK=%d" % int(t.get("offtrack_secs", 5))); print("TASK_FALLBACK=%d" % (1 if t.get("harness_fallback", True) else 0)); print("TASK_DECISION_LOG=%d" % (1 if t.get("decision_log", True) else 0)); print("TASK_AUTONOMY=%d" % (1 if t.get("overnight_autonomy", True) else 0))')"
 # The agent that does phases 2 and 3 (build and fix). foreman-local (FM_architect) is the default because it makes
 # real tool calls; FM_coder printed tool calls as plain JSON text on 2026-11-27 and built nothing.
 # The jury credits the model of that agent, read from the generated OpenCode config.
@@ -147,7 +147,7 @@ if [ "$MODE" = auto ]; then
     PLAN_FILES="$PLAN_FILES server/package.json server/test/e2e.sh"
   fi
   GATES="$(python3 -c 'import json; print(" ".join(json.load(open("data/task.json"))["checks"]))')"
-  ADDON_BRIEF="$(python3 "$ROOT/scripts/addons.py" --brief "$RUN_DIR/data/task.json" 2>/dev/null || true) $(python3 "$ROOT/scripts/wizard_flow.py" --brief "$RUN_DIR/data/task.json" 2>/dev/null || true)"
+  ADDON_BRIEF="$(python3 "$ROOT/scripts/addons.py" --brief "$RUN_DIR/data/task.json" 2>/dev/null || true) $(python3 "$ROOT/scripts/wizard_flow.py" --brief "$RUN_DIR/data/task.json" 2>/dev/null || true) $(python3 "$ROOT/scripts/search_fallback.py" --brief "$RUN_DIR/data/task.json" 2>/dev/null || true)"
   # The harness writes plan.md from a fixed skeleton. The architect writes only data/steps.md (numbered steps).
   PLAN_MSG="Read data/task.json. Write data/steps.md containing only 8 to 15 numbered build steps for this spec. Each step names the exact files it creates or edits and the command to run after it. Step 1 must run 'npm view expo version' and use that real version. Step 2 creates package.json. Later steps run 'npm install' to create package-lock.json before any 'npm ci' step, because npm ci fails without a lockfile. $ADDON_BRIEF Create server/package.json and run 'cd server && npm install' before any server 'npm ci'. Never use global installs (npm install -g) or anything outside this run folder. Nothing else in the file. Write it with the write tool, then stop. Do not ask questions. Do not write product code in this phase. Do not write any other file."
   if ! has_server_gates; then
@@ -427,6 +427,8 @@ PY
   }
   OFFTRACK_PAT='would you like|could you (please )?provide|what would you like|if not, what|\.secrets|vercel_token|access token|credential'  # any off-track sign, checked after each try
   OFFTRACK_KILL_PAT='would you like|could you (please )?provide|what would you like|if not, what|do you want me to'  # only questions stop a try early; credential words appear in valid test output
+  # Wizard 'Never stop to ask questions' off: questions no longer stop a try (pattern 'a^' can never match).
+  [ "$TASK_AUTONOMY" = "1" ] || OFFTRACK_KILL_PAT='a^'
   OFFTRACK_SECS="${OFFTRACK_SECS:-$TASK_OFFTRACK}"
   run_try() {  # $1 = prompt, $2 = log file. One opencode try. A question phrase that stays in the newest output for OFFTRACK_SECS seconds stops the try (WATCH_KILLED=1).
     local pid now started=0

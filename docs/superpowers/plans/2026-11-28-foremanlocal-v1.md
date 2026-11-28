@@ -12,7 +12,11 @@
 1. Top 20 features per provider (starters, add-on kits, UI packs). Waiting on the Sonnet research report. Each entry needs a source URL and maintenance check before it becomes a wizard option. Provider selection: one or all, with conflict rules between options.
 2. Edit map: which files the model edits for each wizard answer (to be written from the wiring steps and the template layout).
 3. Rebuild daddy-do with the add-ons applied, then run the four gates (G1 install, G3 web bundle, G6 tests, G9 browser smoke).
-4. Known gaps in the wizard, still unwired: architect and coder model choice, context size, overnight autonomy, self document, target branch, search fallback starter, boilerplate providers, context files. Decide for each: wire or hide.
+4. Wizard fields with no consumer (checked in code 2026-11-28):
+   - search_fallback_starter (f-search-fallback): now wired. scripts/search_fallback.py adds a brief for rnr-starter and obytes (the other starter is named, the license notice and data/steps.md record are required). run.sh adds it to ADDON_BRIEF. The agent must still fetch the other starter itself; the repo names are unverified.
+   - overnight_autonomy: wired in run.sh (off turns the question-kill pattern off).
+   - architect_model, coder_model, context_size: removed from the wizard (page, app.js, serve_web.py). Per-run opencode config is not honored: inline OPENCODE_CONFIG_CONTENT, OPENCODE_CONFIG file, and the model key all failed to change the model in opencode v2.4.1 (tested 2026-11-28).
+   - self_document, target_branch, boilerplate, boilerplate_providers, context_files: read in serve_web.py (context_files also in spec_brief.py). Status: wired.
 5. Starter template typing: tsc errors in database.ts and animated-icon.web.tsx pre-date this work.
 6. Tests stay plain JavaScript; the template's tsconfig has no Jest types.
 

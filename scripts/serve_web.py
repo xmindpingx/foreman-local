@@ -101,8 +101,6 @@ def checks_for(gates, server=False) -> dict:
     if server:
         checks.update(LATER_GATE_COMMANDS)  # the server gates run only when the wizard chose a server
     return checks
-MODEL_OPTIONS = ("FM_architect", "FM_coder", "FM_qwen3", "FM_qwen3_ablit")
-CONTEXT_OPTIONS = (8192, 16384, 24576, 32768)
 
 
 def normalize_choice(value, options, default):
@@ -467,7 +465,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/runs":
             self._send(200, json.dumps(api_runs()))
         elif url.path == "/api/skills":
-            self._send(200, json.dumps({"skills": list_skills(), "defaults": load_skill_defaults(), "starters": [{"id": k, "label": v["label"], "providers": v["providers"]} for k, v in STARTERS.items() if k in BOILERPLATE_OPTIONS], "excludes": [[list(a), list(b)] for a, b in wizard_flow.PROVIDER_EXCLUDES], "gates": list(GATE_OPTIONS), "models": list(MODEL_OPTIONS), "contexts": list(CONTEXT_OPTIONS)}))
+            self._send(200, json.dumps({"skills": list_skills(), "defaults": load_skill_defaults(), "starters": [{"id": k, "label": v["label"], "providers": v["providers"]} for k, v in STARTERS.items() if k in BOILERPLATE_OPTIONS], "excludes": [[list(a), list(b)] for a, b in wizard_flow.PROVIDER_EXCLUDES], "gates": list(GATE_OPTIONS)}))
         elif url.path == "/api/health":
             try:
                 self._send(200, json.dumps(api_health()))
@@ -492,11 +490,6 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 boilerplate = normalize_boilerplate(body.get("boilerplate"))
                 providers = normalize_providers(boilerplate, body.get("boilerplate_providers"))
-                architect = normalize_choice(body.get("architect_model"), MODEL_OPTIONS, "FM_architect")
-                coder = normalize_choice(body.get("coder_model"), MODEL_OPTIONS, "FM_coder")
-                context = normalize_int(body.get("context_size"), 8192, 32768, 24576)
-                if context not in CONTEXT_OPTIONS:
-                    raise ValueError(f"not an allowed context size: {context}")
                 tries = normalize_int(body.get("gate_tries"), 1, 5, 3)
                 offtrack = normalize_int(body.get("offtrack_secs"), 1, 60, 5)
                 gates = normalize_gates(body.get("gates"))
@@ -510,9 +503,6 @@ class Handler(BaseHTTPRequestHandler):
                 "boilerplate": boilerplate,
                 "boilerplate_providers": providers,
                 "self_document": bool(body.get("self_document", False)),
-                "architect_model": architect,
-                "coder_model": coder,
-                "context_size": context,
                 "gate_tries": tries,
                 "offtrack_secs": offtrack,
                 "gates": gates,
