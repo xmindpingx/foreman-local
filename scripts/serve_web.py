@@ -252,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/state":
             self._send(200, json.dumps(api_state()))
         elif url.path == "/runs":
-            self._send(200, (WEB / "runs.html").read_text(), "text/html")
+            self._send(200, (WEB / "runs.html").read_text().replace("__CONSOLE_TOKEN__", console_token()), "text/html")
         elif url.path == "/api/runs":
             self._send(200, json.dumps(api_runs()))
         elif url.path == "/api/events":

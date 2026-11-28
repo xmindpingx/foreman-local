@@ -44,6 +44,8 @@ function setStatus(msg) {
   statusEl.textContent = msg;
 }
 
+const CONSOLE_TOKEN = "__CONSOLE_TOKEN__";  // filled in by serve_web.py for this page only
+
 async function post(path, payload) {
   const res = await fetch(path, {
     method: "POST",
@@ -63,14 +65,14 @@ async function sendReply(name, text) {
     setStatus("Reply is empty.");
     return false;
   }
-  await post("/api/reply", { run: name, text: text });
+  await post("/api/reply", { run: name, text: text, k: CONSOLE_TOKEN });
   setStatus("Reply queued for " + name + ".");
   return true;
 }
 
 async function stopRun(name) {
   if (!confirm("Stop run " + name + "?")) return false;
-  await post("/api/stop", { run: name });
+  await post("/api/stop", { run: name, k: CONSOLE_TOKEN });
   setStatus("Stop requested for " + name + ".");
   return true;
 }
