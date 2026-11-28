@@ -65,6 +65,7 @@
         <label><input type="checkbox" value="sqlite_backup"> Backup and restore <span class="hint">Save the on-device database to a file, share it, and restore from a picked file. Uses expo-sqlite, expo-sharing and expo-document-picker.</span></label>
         <label><input type="checkbox" value="drizzle_orm"> Typed database layer <span class="hint">Drizzle ORM over expo-sqlite with versioned migrations. Adds packages whose versions are not verified yet.</span></label>
       </div>
+      <label for="f-feature-logic">What should the app do with these features? <span class="hint">Describe the app in your own words: what it is for, what the user does, and what each chosen feature should do. For each feature the build agent works out what it needs, checks the package docs first, and writes its own logic where the docs do not cover it. gemini-relay drafts a plan from this text when you save the task.</span><textarea id="f-feature-logic" rows="4" placeholder="e.g. A restaurant prep list. Remind the cook every morning at 9 to check stock. Put prep tasks in the phone calendar. Let the cook search past tasks by any word."></textarea></label>
     </div>
     <div class="step wizard-page">
       <h3>2. Rules and how to check them</h3>

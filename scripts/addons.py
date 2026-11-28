@@ -53,11 +53,22 @@ def addon_brief(chosen) -> str:
     return "Add these features to the app, all with no login and no backend. Data stays on the device: " + " ".join(BRIEF[k] for k in keys)
 
 
+def feature_logic_brief(text, has_plan: bool) -> str:
+    text = " ".join((text or "").split()).replace('"', "'")
+    if not text:
+        return ""
+    plan = " A plan from gemini-relay is in data/feature-plan.md; read it first." if has_plan else ""
+    return ("How the app should use these features, from the user: " + text.rstrip(".") + ". " +
+            "For each feature, first decide what it needs as input, then check the package docs for how to handle it, and write the logic yourself where the docs do not cover it." + plan)
+
+
 def main(argv=None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) == 2 and args[0] == "--brief":
         task = json.loads(open(args[1], encoding="utf-8").read())
-        print(addon_brief(task.get("addons")))
+        import pathlib
+        has_plan = (pathlib.Path(args[1]).parent / "feature-plan.md").exists()
+        print(" ".join(x for x in (addon_brief(task.get("addons")), feature_logic_brief(task.get("feature_logic"), has_plan)) if x))
         return 0
     print(__doc__.strip(), file=sys.stderr)
     return 2

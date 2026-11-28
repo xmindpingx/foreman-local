@@ -482,6 +482,7 @@ class Handler(BaseHTTPRequestHandler):
                 "scores": flow["scores"],
                 "task": body.get("task") or "demo-task",
                 "goal": body.get("goal") or "",
+                "feature_logic": str(body.get("feature_logic") or "").strip()[:4000],
                 "constraints": body.get("constraints") or [],
                 "acceptance_criteria": body.get("acceptance_criteria") or [],
                 "context_files": body.get("context_files") or [],
@@ -497,6 +498,10 @@ class Handler(BaseHTTPRequestHandler):
             }
             TASK.parent.mkdir(parents=True, exist_ok=True)
             TASK.write_text(json.dumps(task, indent=2))
+            if task["feature_logic"]:
+                # gemini-relay plans the feature logic in the background; the wizard does not wait for it.
+                subprocess.Popen([sys.executable, str(PROJECT / "scripts" / "feature_plan.py"), str(TASK)],
+                                 start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return self._send(200, json.dumps({"ok": True, "task": task}))
         url = urllib.parse.urlsplit(self.path)
         if url.path in ("/api/reply", "/api/stop"):

@@ -140,6 +140,7 @@ function buildBody() {
     ...flowAnswers(),
     task: val("f-slug"),
     goal: val("f-goal"),
+    feature_logic: val("f-feature-logic"),
     boilerplate: val("f-boilerplate"),
     constraints: lines("f-constraints"),
     acceptance_criteria: lines("f-criteria"),
