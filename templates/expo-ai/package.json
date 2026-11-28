@@ -1,0 +1,47 @@
+{
+  "name": "ai-probe",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "deploy": "npx expo export -p web && npx eas-cli@latest deploy"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^3.0.3",
+    "@ai-sdk/react": "^3.0.7",
+    "ai": "^6.0.7",
+    "clsx": "^2.1.1",
+    "expo": "^57.0.1",
+    "expo-constants": "~57.0.2",
+    "expo-linking": "~57.0.1",
+    "expo-router": "~57.0.2",
+    "expo-splash-screen": "~57.0.1",
+    "expo-status-bar": "~57.0.0",
+    "nativewind": "^4.0.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "^0.86.3",
+    "react-native-reanimated": "4.5.0",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "4.25.2",
+    "react-native-web": "^0.21.0",
+    "react-native-worklets": "0.10.0",
+    "tailwind-merge": "^3.3.1",
+    "tailwindcss": "^3.4.0",
+    "zod": "^3.25.67"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.14",
+    "jest": "^30.5.2",
+    "jest-expo": "~57.0.6",
+    "react-test-renderer": "^19.2.3",
+    "typescript": "~6.0.3"
+  },
+  "private": true,
+  "jest": {
+    "preset": "jest-expo"
+  }
+}
