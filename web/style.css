@@ -33,3 +33,65 @@ button:hover { filter: brightness(1.1); }
 pre { background: #0d0d0d; border: 1px solid var(--border); padding: 10px; font-size: 11px; overflow: auto; max-height: 300px; white-space: pre-wrap; }
 footer { padding: 10px 20px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--border); }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } .glance { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---- Wizard: modern look (scoped to the wizard panel) ---- */
+#panel-wizard {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(160deg, #111827 0%, #0b1220 100%);
+  border: 1px solid #1f2a44;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+#panel-wizard h2 {
+  font-size: 22px; letter-spacing: 0; text-transform: none; color: #f8fafc; margin: 0 0 16px; font-weight: 700;
+}
+.wizard-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px;
+}
+.wizard-nav #page-label {
+  color: #94a3b8; font-size: 13px; font-weight: 600;
+}
+#panel-wizard button {
+  font-family: inherit; font-size: 14px; border-radius: 999px; padding: 10px 20px;
+  background: linear-gradient(135deg, #6366f1, #22d3ee); color: #fff; box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+#panel-wizard button:hover { transform: translateY(-1px); filter: none; }
+#panel-wizard #btn-back {
+  background: transparent; color: #cbd5e1; box-shadow: none; border: 1px solid #334155;
+}
+.wizard-page { animation: wizFade 0.25s ease; }
+@keyframes wizFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#panel-wizard .step { border: 0; padding: 0; }
+#panel-wizard .step h3 { color: #a5b4fc; font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+#panel-wizard .step > p.hint, #panel-wizard .step > span.hint {
+  display: block; color: #94a3b8; font-size: 13px; line-height: 1.5; margin: 0 0 14px;
+}
+#panel-wizard .step label {
+  display: block; color: #e2e8f0; font-size: 14px; font-weight: 600; margin: 14px 0 6px;
+}
+#panel-wizard .step label .hint {
+  display: block; color: #94a3b8; font-size: 12.5px; font-weight: 400; line-height: 1.5; margin: 4px 0 0 0;
+}
+#panel-wizard .step input[type="text"], #panel-wizard .step input:not([type]), #panel-wizard .step input[type="number"],
+#panel-wizard .step textarea, #panel-wizard .step select {
+  width: 100%; background: #0b1220; border: 1px solid #334155; border-radius: 10px; color: #f1f5f9;
+  padding: 10px 12px; font-family: inherit; font-size: 14px; outline: none;
+}
+#panel-wizard .step input:focus, #panel-wizard .step textarea:focus, #panel-wizard .step select:focus {
+  border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+}
+#panel-wizard .checklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+#panel-wizard .checklist label {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px;
+  background: #0b1220; border: 1px solid #263248; border-radius: 12px; cursor: pointer; color: #e2e8f0; font-size: 14px; font-weight: 600;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+#panel-wizard .checklist label:hover { border-color: #4f46e5; }
+#panel-wizard .checklist label:has(input:checked) { border-color: #22d3ee; background: #0f2233; }
+#panel-wizard .checklist input[type="checkbox"] { width: 18px; height: 18px; accent-color: #22d3ee; margin-top: 2px; flex: 0 0 auto; }
+#panel-wizard .checklist .hint { display: block; font-weight: 400; color: #94a3b8; font-size: 12px; margin-top: 2px; }
+#panel-wizard .routing { color: #94a3b8; font-size: 12px; margin-top: 10px; }
+#panel-wizard pre { background: #0b1220; border: 1px solid #263248; border-radius: 12px; color: #cbd5e1; font-size: 12px; }
+#panel-wizard #btn-generate { margin-top: 12px; }
