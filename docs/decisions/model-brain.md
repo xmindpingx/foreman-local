@@ -63,3 +63,8 @@ Read this before any gate try. These came from the run in runs/hello-world-20261
 - Symptom: G6 tries 1 to 3 made no pass. The model asked questions (off-track) and left `__tests__/App.test.js` as one line with literal backslash-n text. `package.json` had no jest preset.
 - Fix that passed: write the test with real line breaks, set `"jest": {"preset": "jest-expo"}` in package.json, then run `npx expo install jest-expo jest` (it was not in node_modules), then `npx jest` exits 0.
 - Avoid: a jest preset with jest-expo missing from node_modules (Jest then fails with "Preset jest-expo not found"), and running npm commands with npm_* variables still set (unset them first, as run.sh does).
+
+## Base hello-world, overnight 2026-11-28: causes and fixes (verified by the run log)
+- G6 "Expecting Unicode escape sequence" with __tests__/App.test.js written as one line with literal backslash-n text. Cause: the model writes the file that way on tries 1 to 3. Fix in harness: scripts/norm_server.py now also unescapes one-line .js files in the run folder's __tests__ (commit 77c4300, tests/test_norm_server.py). Avoid: relying on the model to write real newlines.
+- G3 "Minified React error #527 (19.3.1 vs 19.2.0)" even after package.json says react 19.2.0. Cause: node_modules still had react 19.3.1, because the install step failed on EALLOWSCRIPTS. Fix that passed: clear every npm_* variable, set NPM_CONFIG_USERCONFIG=/dev/null, then `npx expo install react@19.2.0 react-dom@19.2.0`, then `npx expo export --platform web` exits 0. Avoid: editing package.json alone and not reinstalling, and running npm with npm_* variables still set.
+- Result: G1, G3 and G6 all PASS, RUN PASS after round 1 for runs/hello-world-base-20261128-032240.
