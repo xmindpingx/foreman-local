@@ -103,3 +103,18 @@ Run: runs/dads-reminders-dark-notify-cal-bg-search-20261128-081729
 **Gate.** scripts/gate_browser_smoke.py (G7) loads each route in headless Chromium and fails on uncaught exceptions, console errors, or an empty #root. It caught the crash before the fix. Routes load index.html when a single-page export has no per-route file. It is not yet in run.sh.
 
 **Open.** expo-sqlite's web worker cannot resolve wa-sqlite.wasm under the dev server. The static and single exports still build. SQLite on web needs a metro config (wasm asset extension) before the web build can use the database. The native build is untested.
+
+## Self-fix note 3: real root cause of #418 is the app entry point (2026-11-28)
+
+Correction to note 2. Single-page output hid the problem; it did not fix it.
+
+**Cause.** package.json "main" was node_modules/expo/AppEntry.js. That entry loads the root App.js placeholder ("App"), not expo-router. The static server pre-rendered the real routes (Focus, tabs), so the server HTML and the browser's placeholder disagreed. That is React #418.
+
+**Fix.**
+- package.json "main" set to expo-router/entry.
+- metro.config.js added: assetExts includes wasm, which expo-sqlite web needs for wa-sqlite.wasm. Without it the export fails.
+- app.json web output stays "single". Static output still failed with #418 after the entry fix, so single output is used until static is re-tested.
+
+**Verified.** Export exits 0. G7 gate passes on /, /todo and /settings. Headless check shows "Focus", the Home/To-do/Settings tabs, and 0 console errors. Jest passes 14 tests.
+
+**Harness rule.** An Expo router app must have "main": "expo-router/entry". The gate fails on a placeholder entry, but only when the placeholder renders different HTML than the server.
