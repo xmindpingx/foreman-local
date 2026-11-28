@@ -4,6 +4,7 @@
 #   scripts/run.sh --auto [slug]    unattended run in a fresh folder runs/<task>-<time>/.
 #                                   Plan, then one gate at a time; the jury's verdict decides PASS or FAIL, not OpenCode's exit code.
 #                                   The slug must match data/task.json, or the run is refused.
+#   scripts/run.sh --resume <run folder> [GATE ...]   skip the plan and rerun only the named gates (default: those that still fail) in that folder, then the jury.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -16,9 +17,16 @@ export NPM_CONFIG_USERCONFIG=/dev/null
 
 MODE=interactive
 SLUG=""
+RESUME=""   # --resume <run folder> [GATE ...]: skip the plan, reuse that folder, and give the agent only the named gates (default: every gate that fails)
+ONLY=""
 if [ "${1:-}" = "--auto" ]; then
   MODE=auto
   SLUG="${2:-}"
+elif [ "${1:-}" = "--resume" ]; then
+  MODE=auto
+  RESUME="$(cd "${2:?usage: run.sh --resume <run folder> [GATE ...]}" && pwd)"
+  shift 2
+  ONLY="$*"
 fi
 
 TASK="$(python3 -c 'import json; print(json.load(open("data/task.json"))["task"])')"
@@ -62,11 +70,16 @@ release() {
 trap release EXIT
 
 if [ "$MODE" = auto ]; then
-  RUN_DIR="$ROOT/runs/${TASK}-$(date +%Y%m%d-%H%M%S)"
-  mkdir -p "$RUN_DIR/data"
-  # The generated OpenCode config travels with the run, so the agent, providers and policies are the same.
-  cp -r "$ROOT/.opencode" "$ROOT/opencode.json" "$RUN_DIR/"
-  cp "$ROOT/data/task.json" "$RUN_DIR/data/task.json"
+  if [ -n "$RESUME" ]; then
+    RUN_DIR="$RESUME"
+    echo "resuming $RUN_DIR${ONLY:+ (gates: $ONLY)}"
+  else
+    RUN_DIR="$ROOT/runs/${TASK}-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$RUN_DIR/data"
+    # The generated OpenCode config travels with the run, so the agent, providers and policies are the same.
+    cp -r "$ROOT/.opencode" "$ROOT/opencode.json" "$RUN_DIR/"
+    cp "$ROOT/data/task.json" "$RUN_DIR/data/task.json"
+  fi
   if [ "$HAVE_LOCK" = 1 ]; then
     if ! python3 "$GPU_LOCK_TOOL" acquire --pid "$$" --task "$TASK" --holder ForeManLocal >/dev/null; then
       echo "GPU lock not acquired (another run may hold it); stopping" >&2
@@ -77,6 +90,7 @@ if [ "$MODE" = auto ]; then
   cd "$RUN_DIR"
   # Phase 1: the architect (foreman-local, FM_architect) writes the plan only. The plan is checked
   # (scripts/check_plan.py) and sent back up to 2 times with the list of problems.
+  if [ -z "$RESUME" ]; then
   PLAN_FILES="package.json tsconfig.json app.json server/package.json server/test/e2e.sh"
   GATES="$(python3 -c 'import json; print(" ".join(json.load(open("data/task.json"))["checks"]))')"
   # The harness writes plan.md from a fixed skeleton. The architect writes only data/steps.md (numbered steps).
@@ -93,6 +107,7 @@ if [ "$MODE" = auto ]; then
     echo "plan rejected:"; cat "$RUN_DIR/plan-check.txt"
     PLAN_MSG="data/steps.md was rejected by the checker. Rewrite data/steps.md with only numbered steps. Fix these problems: $(tr '\n' ';' < "$RUN_DIR/plan-check.txt"). Keep the three sections '## Files', '## Steps', '## Tests'. Real content only. Do not ask questions. Write the file with the write tool, then stop."
   done
+  fi
   # Phase 2: one gate at a time. For each gate in the task's checks map (in order): if the command already
   # passes, move on; otherwise tell the build agent ($BUILD_AGENT) to make only that gate pass, then re-run the
   # command. Up to 3 tries per gate. Two rounds over all gates, then the jury issues the one verdict for the run.
@@ -101,6 +116,11 @@ if [ "$MODE" = auto ]; then
 import json, sys
 for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
     print(name + "\t" + cmd.replace("\n", " "))' "$RUN_DIR/data/task.json" > "$GATE_LIST"
+  if [ -n "$ONLY" ]; then  # resume with named gates: only those get agent tries (the jury still checks every gate)
+    grep -E "^($(echo "$ONLY" | tr ' ' '|'))"$'\t' "$GATE_LIST" > "$GATE_LIST.only" || true
+    [ -s "$GATE_LIST.only" ] || { echo "no gate matches: $ONLY" >&2; exit 2; }
+    mv "$GATE_LIST.only" "$GATE_LIST"
+  fi
   EXPO_VER="$(env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 60 npm view expo version 2>/dev/null | tail -n 1)"
   fix_json() {  # the agent's write tool sometimes leaves literal backslash-n instead of newlines; repair only when that makes it parse
     python3 - "$RUN_DIR" "${EXPO_VER:-}" <<'PY'
@@ -318,6 +338,13 @@ $FILES
 $PREV
 Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. For the server gates (G1_install_server, G7_server_tests, G8_e2e) first read /home/dad/projects/ForeManLocal/skills/foreman-express-server/SKILL.md with the read tool and follow it exactly (it is also installed as the skill foreman-express-server); for app test problems the skill file /home/dad/.agents/skills/react-native-testing/SKILL.md explains @testing-library/react-native. Fixed requirements for this app: the current Expo version is $EXPO_VER, use exactly that for expo (never an older one from memory); package.json must be valid JSON with real newlines (no backslash-n text) and its dependencies must include expo, react and react-native (versions from npm view, plus whatever the app imports), and the run must stay installable with npm ci; app.json must have expo.platforms set to [\"ios\",\"android\",\"web\"]; for web export also react-dom and react-native-web (install with npx expo install so versions match, then refresh package-lock.json); LAYOUT: the Expo app lives at the run folder root (root package.json, app.json, App.js, __tests__, jest config) and the root package.json must set "main" to "node_modules/expo/AppEntry.js" and have an App.js at the root exporting the App component; the server/ folder holds only the Express server, its own package.json (express, sqlite and similar) and server/test, and never Expo or React packages; app tests live in __tests__ or *.test.js files and run with npx jest (add jest and jest-expo as devDependencies and set the jest preset to jest-expo in package.json; do not create a babel config or .babelrc (expo supplies it); never add babel-preset-expo to package.json (expo already provides it); every package a test imports, such as @testing-library/react-native or react-test-renderer, must first be installed with npm install --save-dev <name>); the server needs server/test/*.test.js tests for node --test (written with require of node:test and node:assert, not mocha, chai or jest, and every other package a test needs installed in server/ first) and an executable server/test/e2e.sh written with the file Write tool (never with echo or a heredoc typed into a shell command) that: sets PORT=3199, runs PORT=3199 node server/index.js in the background (the server must listen on process.env.PORT when run directly), waits up to 20 seconds with curl -sf http://127.0.0.1:3199/health, POSTs JSON to /register and then /login with curl -sf -H 'Content-Type: application/json' -d '{"username":"u1","password":"p1"}', treats a non-zero curl exit as failure, does not use jq, kills the server on exit with trap, and exits 0 on success. After writing it, run chmod +x server/test/e2e.sh and bash server/test/e2e.sh yourself. Never scaffold the app into a subfolder (no create-expo-app or expo init with a folder name): every Expo app file goes directly in this folder root. If a subfolder such as expo-baseline/ already holds the app, move its contents up into this folder (replacing the placeholder package.json), delete that subfolder, then run npm install. Never append to a JSON file with echo or >>; rewrite the whole file so it stays valid JSON. Never type a package version from memory: add packages with npx expo install <name> (for Expo-related packages, including jest-expo) or npm install <name>, which pick versions that exist; a version that does not exist makes npm ci fail. Never pin react or react-native by hand: after installing expo, run npx expo install --fix in the run folder so react, react-native and every Expo package get the versions that match this SDK (an old react-native makes the iOS and Android bundles fail with Unable to resolve react-native/Libraries paths). After any dependency change, rerun npm install so package-lock.json matches, and finish by running npm ci in the run folder to confirm it still exits 0. If the error says a file or folder does not exist, create it first (mkdir -p, then write its files); running npm install somewhere else does not fix it. You are only done when you have run the exact gate command above, from this folder, and it exited 0. BACKEND: server/index.js must be a real Express app that listens on process.env.PORT or 3000 when run directly (node server/index.js) and exports the app with module.exports = { app } (call app.listen only when require.main === module) so tests can use it; unit tests in server/test must do const { app } = require('../index.js'), start it with const server = app.listen(0), read the port from server.address().port, call /health, /register and /login with fetch against that port, and close the server in an after() hook; a test must never fetch a hard-coded port such as 3000 and never assume a server is already running; the root package.json start script is expo start, which never exits, so server/test/e2e.sh must start the backend with node server/index.js in the background (save its PID), wait by polling with curl until it answers (max 20 seconds), run its curl checks with a JSON content type header, and stop the backend by that PID in a trap; never run npm run start or expo start there, never use pkill. Run every command in the foreground and wait for it to exit; never start a command in the background and wait for it (a background job leaves this run stuck until it times out), and test a server only through a script that starts it, checks it and stops it before exiting. The server (server/index.js) must be plain Node using express and better-sqlite3 or sqlite3: every package it imports or requires must be listed in server/package.json dependencies and installed with npm install inside server/ so that npm ci still works; it must read PORT from the environment (default 3000), answer GET /health with status 200 and JSON {\"status\":\"ok\"}, and implement POST /register and POST /login that store users in SQLite with hashed passwords and return real JSON (never placeholder text). Server tests (G7) are plain Node files named server/test/<name>.test.js using only the built-in runner: const test = require('node:test'); const assert = require('node:assert'); test('name', async () => { assert.strictEqual(1, 1); }); - the test callback's argument has no ok or plan method, and jest is not available there. Do not ask questions. Never run npm config commands or edit any file outside this run folder. Do not write a summary or a Next Actions list; stop when the command exits 0."
         echo "  [$GNAME] try $try"
+        case "$GNAME" in G1_install_server|G7_*|G8_*)
+          GMSG="$GMSG
+
+RULES: nobody can answer questions, so never ask the user anything; act and run commands. Never delete or empty tsconfig.json. server/index.js must contain real code (check with wc -c server/index.js).
+RECIPE (follow it exactly, writing every file with the Write tool):
+$(cat "$ROOT/skills/foreman-express-server/SKILL.md")" ;;
+        esac
         (cd "$RUN_DIR" && timeout 900 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$GMSG" < /dev/null) \
           > "$RUN_DIR/gate-$GNAME-try$try.log" 2>&1 || true
         if run_gate "$GCMD"; then echo "  [$GNAME] PASS"; break; fi
