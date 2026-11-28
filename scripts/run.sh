@@ -278,8 +278,17 @@ PY4
     done
     (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null CI=1 EXPO_OFFLINE=1 timeout 900 npx expo install react react-dom react-native react-native-web jest jest-expo < /dev/null)
   }
+  fix_react() {  # react and react-dom must be the same version; a mismatch causes "Minified React error #527"
+    if python3 "$ROOT/scripts/react_check.py" "$RUN_DIR" > "$RUN_DIR/react-check.log" 2>&1; then return 0; fi
+    local rv
+    rv="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1] + "/package.json"))["dependencies"]["react-dom"].lstrip("^~"))' "$RUN_DIR" 2>/dev/null)" || return 0
+    [ -n "$rv" ] || return 0
+    ev run info "react mismatch ($(tr '\n' ' ' < "$RUN_DIR/react-check.log")): pinning react and react-dom to $rv"
+    (cd "$RUN_DIR" && for npmv in $(env | grep -o '^npm_[^=]*'); do unset "$npmv"; done; NPM_CONFIG_USERCONFIG=/dev/null CI=1 EXPO_OFFLINE=1 timeout 900 npx expo install "react@$rv" "react-dom@$rv" < /dev/null) > "$RUN_DIR/react-fix.log" 2>&1 || true
+  }
   ensure_locks() {
     fix_json  # mechanical step the agent kept skipping: make a lockfile where package.json exists without one
+    fix_react  # the web export fails with React #527 when react and react-dom differ
     python3 "$ROOT/scripts/norm_server.py" "$RUN_DIR" 2>/dev/null || true  # unescape literal \n server files, .cjs/.mjs tests -> .js
     python3 - "$RUN_DIR" <<'PY5'
 import json, pathlib, shutil, sys
