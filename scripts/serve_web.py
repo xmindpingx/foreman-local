@@ -51,10 +51,14 @@ def normalize_providers(starter, value) -> dict:
         raise ValueError(f"unknown provider group for {starter}: " + ", ".join(unknown))
     chosen = {}
     for group, options in groups.items():
-        pick = value.get(group) or options[0]
+        allowed = wizard_flow.compatible_options(groups, group, chosen)
+        pick = value.get(group) or (allowed[0] if allowed else options[0])
         if pick not in options:
             raise ValueError(f"not an allowed {group} provider: {pick}")
+        if pick not in allowed:
+            raise ValueError(f"{pick} ({group}) cannot be used with a provider already chosen")
         chosen[group] = pick
+    wizard_flow.check_providers(groups, chosen)
     return chosen
 
 
@@ -418,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/runs":
             self._send(200, json.dumps(api_runs()))
         elif url.path == "/api/skills":
-            self._send(200, json.dumps({"skills": list_skills(), "defaults": load_skill_defaults(), "starters": [{"id": k, "label": v["label"], "providers": v["providers"]} for k, v in STARTERS.items() if k in BOILERPLATE_OPTIONS], "gates": list(GATE_OPTIONS), "models": list(MODEL_OPTIONS), "contexts": list(CONTEXT_OPTIONS)}))
+            self._send(200, json.dumps({"skills": list_skills(), "defaults": load_skill_defaults(), "starters": [{"id": k, "label": v["label"], "providers": v["providers"]} for k, v in STARTERS.items() if k in BOILERPLATE_OPTIONS], "excludes": [[list(a), list(b)] for a, b in wizard_flow.PROVIDER_EXCLUDES], "gates": list(GATE_OPTIONS), "models": list(MODEL_OPTIONS), "contexts": list(CONTEXT_OPTIONS)}))
         elif url.path == "/api/health":
             try:
                 self._send(200, json.dumps(api_health()))

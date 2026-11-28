@@ -172,8 +172,10 @@ function renderReview() {
 }
 
 let STARTER_MAP = {};
+let PROVIDER_EXCLUDES = [];
 
-function fillStarters(starters) {
+function fillStarters(starters, excludes) {
+  PROVIDER_EXCLUDES = excludes || [];
   const sel = document.getElementById("f-boilerplate");
   sel.innerHTML = "";
   starters.forEach(s => {
@@ -188,25 +190,52 @@ function fillStarters(starters) {
   renderProviders();
 }
 
+// A pair in PROVIDER_EXCLUDES is [[group, option], [group, option]]; the two cannot be used together.
+function conflicts(a, b) {
+  return PROVIDER_EXCLUDES.some(([x, y]) =>
+    (x[0] === a[0] && x[1] === a[1] && y[0] === b[0] && y[1] === b[1]) ||
+    (x[0] === b[0] && x[1] === b[1] && y[0] === a[0] && y[1] === a[1]));
+}
+
+// Options for one group that do not conflict with any provider chosen in another group.
+function compatibleOptions(group, options, chosen) {
+  return options.filter(opt =>
+    !Object.entries(chosen).some(([g2, o2]) => g2 !== group && conflicts([group, opt], [g2, o2])));
+}
+
 function renderProviders() {
   const box = document.getElementById("f-providers");
+  const previous = providerChoices();
   box.innerHTML = "";
   const s = STARTER_MAP[val("f-boilerplate")];
   if (!s) return;
+  const selects = [];
   Object.entries(s.providers).forEach(([group, options]) => {
     const label = document.createElement("label");
     label.textContent = group + " provider ";
     const sel = document.createElement("select");
     sel.dataset.group = group;
-    options.forEach(o => {
+    sel.dataset.options = JSON.stringify(options);
+    label.appendChild(sel);
+    box.appendChild(label);
+    selects.push(sel);
+  });
+  // Fill each select in order, showing only the options that fit the choices made so far.
+  const chosen = {};
+  selects.forEach(sel => {
+    const group = sel.dataset.group;
+    const allowed = compatibleOptions(group, JSON.parse(sel.dataset.options), chosen);
+    allowed.forEach(o => {
       const op = document.createElement("option");
       op.value = o;
       op.textContent = o;
       sel.appendChild(op);
     });
-    label.appendChild(sel);
-    box.appendChild(label);
+    const keep = previous[group];
+    if (keep && allowed.includes(keep)) sel.value = keep;
+    chosen[group] = sel.value;
   });
+  box.addEventListener("change", renderProviders, { once: true });
 }
 
 function providerChoices() {
@@ -233,7 +262,7 @@ function fillChecklist(containerId, options, selected) {
 async function loadOptions() {
   const r = await fetch("/api/skills", { cache: "no-store" });
   const d = await r.json();
-  fillStarters(d.starters);
+  fillStarters(d.starters, d.excludes);
   fillChecklist("f-gates", d.gates, d.gates);
   fillChecklist("f-skills", d.skills, d.defaults);
 }

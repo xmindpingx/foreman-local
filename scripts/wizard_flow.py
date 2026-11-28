@@ -18,6 +18,10 @@ PLAIN = {
     "purchase_check": "checking purchases",
 }
 
+# Provider pairs that cannot be used together: ((group, option), (group, option)).
+# Only pairs verified against an official source go here. Empty until that research is done.
+PROVIDER_EXCLUDES = ()
+
 FLOW = [
     {"id": "where", "ask": "Where does the app run?", "type": "choice",
      "options": [{"value": "device", "label": "Only on the buyer's device"},
@@ -66,6 +70,29 @@ def presume_tier(needs) -> str:
         if need in needs:
             return tier
     return q["default"]
+
+
+def conflicts(a: tuple, b: tuple) -> bool:
+    """True when two (group, option) pairs are listed as unusable together."""
+    return any({a, b} == {x, y} for x, y in PROVIDER_EXCLUDES)
+
+
+def compatible_options(groups: dict, group: str, chosen: dict) -> list:
+    """Options for one provider group that do not conflict with any provider chosen in another group."""
+    out = []
+    for opt in groups[group]:
+        if not any(g2 != group and conflicts((group, opt), (g2, o2)) for g2, o2 in chosen.items()):
+            out.append(opt)
+    return out
+
+
+def check_providers(groups: dict, chosen: dict) -> None:
+    """Raise ValueError when any two chosen providers conflict."""
+    items = list(chosen.items())
+    for i, (g1, o1) in enumerate(items):
+        for g2, o2 in items[i + 1:]:
+            if conflicts((g1, o1), (g2, o2)):
+                raise ValueError(f"{o1} ({g1}) cannot be used with {o2} ({g2})")
 
 
 def derive(body) -> dict:
