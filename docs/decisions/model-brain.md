@@ -69,3 +69,25 @@ Read this before any gate try. These came from the run in runs/hello-world-20261
 - G3 "Minified React error #527 (19.3.1 vs 19.2.0)" even after package.json says react 19.2.0. Cause: node_modules still had react 19.3.1, because the install step failed on EALLOWSCRIPTS. Fix that passed: clear every npm_* variable, set NPM_CONFIG_USERCONFIG=/dev/null, then `npx expo install react@19.2.0 react-dom@19.2.0`, then `npx expo export --platform web` exits 0. Avoid: editing package.json alone and not reinstalling, and running npm with npm_* variables still set.
 - Result: G1, G3 and G6 all PASS, RUN PASS after round 1 for runs/hello-world-base-20261128-032240.
 - Harness guard (2026-11-28): before every gate, run.sh runs scripts/react_check.py. If react and react-dom differ, or node_modules does not match the react-dom in package.json, the harness runs `npx expo install react@<v> react-dom@<v>` with the npm_* variables cleared (log in react-fix.log). You do not need to fix this by hand. Avoid: editing package.json to a new React version without reinstalling.
+
+## Self-fix note: Dads Reminders passed every gate but crashed in the browser (2026-11-28)
+
+Run: runs/dads-reminders-dark-notify-cal-bg-search-20261128-081729
+
+**What happened.** The run passed G1 (npm ci), G3 (expo export --platform web) and G6 (jest) on round 1. Opened in a browser, the page was blank. The console showed React minified error #418 (server HTML does not match client render), thrown from AppEntry.
+
+**Cause.**
+- src/app/_layout.tsx read useColorScheme from react-native directly, not the hydration-safe hook in src/hooks/use-color-scheme.web.ts. On web the server render and the first client render disagreed, so hydration failed.
+- The template screens (Welcome to Expo, explore tab, animated splash) were still in place. The app did not match the requested features.
+
+**Why the gates missed it.** The gates never load the page. Export proves the bundle builds, not that it runs. jest tested pure logic and App.js (a placeholder), not the routes. Nothing checked the browser console.
+
+**Fix.**
+- Layout rewritten to standard expo-router Tabs, theme from the hydration-safe hook.
+- Template explore route and app-tabs components removed.
+- Home shows open high-priority to-dos. To-do screen adds priority, cycles it, and searches with a SQLite LIKE query that escapes wildcards.
+- Tests updated for priority, search and the high-priority filter.
+
+**Gate to add (G7_browser_smoke).** Serve the exported dist, open each route in headless Chromium, and fail on any uncaught exception or console error, or if #root is empty. Evidence: this run's failure would have been caught by G7 and sent back to the build loop.
+
+**Still not built.** Notifications, calendar and background tasks (the add-ons) have no implementation in this pass. They need native testing, which the gates do not cover.
