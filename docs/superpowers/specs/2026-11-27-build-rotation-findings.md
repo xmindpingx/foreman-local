@@ -15,3 +15,9 @@ Status: PARTIAL. CLI commands confirmed from --help on this machine. Out-of-quot
 - GitHub Actions: unverified. Needs exhausted minutes.
 
 Consequence (ruling in the ledger): QUOTA_PATTERNS starts empty. Until verbatim messages are recorded here, the runner stops on every failure and never switches service. That is the safe default under the spec.
+
+## Signing decision (owner answer, 2026-11-27)
+- iOS signing credentials: EAS-managed only. Expo stores the iOS credentials and signs through EAS. Codemagic and GitHub macOS get no iOS signing.
+- Consequence: Fastlane is not needed for signing under this choice, so the plan Task 6 lane (ios_upload) is superseded and not built. No Fastfile is written.
+- Cost if wrong: if EAS is out of quota or its queue is too long, there is no iOS build fallback. Rotation for iOS then stops and reports the failure.
+- Still open: the out-of-quota signal per service (Task 1 partial), and the EAS queue delay.
