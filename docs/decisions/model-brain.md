@@ -58,3 +58,8 @@ Read this before any gate try. These came from the run in runs/hello-world-20261
 - Symptom: `npx jest` prints "No tests found, exiting with code 1", with 0 test matches. The app has no test file, and the model made no file changes on tries 1 and 3.
 - Fix: create `__tests__/App.test.js` with a render test: `import App from "../App";`, render it with `render` from @testing-library/react-native, and expect the tree to be non-null. Use the jest-expo preset already in package.json. Install `@testing-library/react-native` and `react-test-renderer@19.2.0` (the same version as react 19.2.0). Use `npm install --save-dev` for these, not a hand-written version. Then run `npx jest`.
 - Avoid: writing the test as one line with literal backslash-n text (see the fifth failure above), importing a path that does not exist, and creating a jest.config file.
+
+## G6 after manual fixes, hello-world-base run (2026-11-28)
+- Symptom: G6 tries 1 to 3 made no pass. The model asked questions (off-track) and left `__tests__/App.test.js` as one line with literal backslash-n text. `package.json` had no jest preset.
+- Fix that passed: write the test with real line breaks, set `"jest": {"preset": "jest-expo"}` in package.json, then run `npx expo install jest-expo jest` (it was not in node_modules), then `npx jest` exits 0.
+- Avoid: a jest preset with jest-expo missing from node_modules (Jest then fails with "Preset jest-expo not found"), and running npm commands with npm_* variables still set (unset them first, as run.sh does).
