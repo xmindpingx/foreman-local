@@ -49,3 +49,7 @@ Read this before any gate try. These came from the run in runs/hello-world-20261
 - G3 "Unable to resolve module expo-device / expo-image / expo-symbols / expo-web-browser / react-native-reanimated / react-native-worklets / @react-navigation/native": imported but not in package.json. Fix: `npx expo install <pkg>` for the Expo packages and `npm install @react-navigation/native`, run with the clean npm environment from run.sh. Avoid: hand-written versions.
 - G3 "Minified React error #527" (react 19.3.1 vs react-dom 19.2.0): fix `npx expo install react react-dom`, which sets both to 19.2.0. Avoid: `react: ^19.3.1` next to a hand-pinned react-dom.
 - Result: `npx expo export --platform web` exits 0 (Exported: dist) and the gate passes; G1, G3 and G6 all PASS, RUN PASS.
+
+## Watchdog check (2026-11-27)
+- Checked the stop pattern against the real gate logs. Tail hits: G3 try1 "Could you please provide", G3 try2 "Would you like to proceed", G6 try1 "Would you like to proceed", G6 try2 "Would you like me to proceed". All four are real questions from the model, so the watchdog stopped correct tries.
+- The earlier hypothesis that the watchdog misfires on normal output is not supported. The fix is on the model side: no question ever.
