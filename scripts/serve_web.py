@@ -23,6 +23,7 @@ WEB = Path("/home/dad/projects/ForeManLocal/web")
 # Starter boilerplates. Only BOILERPLATE_OPTIONS are offered in the wizard; the rest stay here until a run succeeds.
 STARTERS = {
     "expo-default": {"label": "Expo default template (official; Expo Router; no login, no database)", "providers": {}},
+    "expo-sqlite-starter-template": {"label": "Expo SQLite starter (to-do list in an on-device SQLite table; expo-sqlite)", "providers": {}},
     "rnr-starter": {"label": "rnr-starter (README claims 50+ UI components)",
                     "providers": {"styling": ["nativewind"], "forms": ["react-hook-form-zod"]}},
     "obytes": {"label": "Obytes Starter (auth store, React Query, Maestro)",
@@ -38,7 +39,7 @@ STARTERS = {
                          "providers": {"payments": ["revenuecat"]}},
     "craft-rn": {"label": "Craft React Native (copy-paste screens)", "providers": {}},
 }
-BOILERPLATE_OPTIONS = ("expo-default",)
+BOILERPLATE_OPTIONS = ("expo-default", "expo-sqlite-starter-template")
 DEFAULT_BOILERPLATE = "expo-default"
 
 

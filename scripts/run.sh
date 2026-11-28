@@ -95,6 +95,7 @@ if [ "$MODE" = auto ]; then
   cd "$RUN_DIR"
   ev() { python3 "$ROOT/scripts/notify.py" event "$RUN_DIR" "$1" "$2" "$3" >/dev/null 2>&1 || true; }  # ev <kind> <level info|warn|error|done> <message>; warn, error and done also push
   ev run info "run started: $TASK${RESUME:+ (resume)}"
+  is_pkg_template() { case "$1" in expo-default|expo-sqlite-starter-template) return 0 ;; esac; return 1; }
   # Scaffold: when the wizard chose the Expo default template, copy the official template into this folder once
   # (Expo Router, no login, no database), then install its dependencies so npm ci works for the install gate.
   # Runs before the plan so the architect sees package.json. Skipped on resume, where package.json already exists.
@@ -109,6 +110,17 @@ if [ "$MODE" = auto ]; then
     else
       ev run error "scaffolding the Expo default template failed (see $SCAFFOLD_TMP/scaffold.log)"
       echo "scaffold failed; log: $SCAFFOLD_TMP/scaffold.log"
+      exit 1
+    fi
+  fi
+  # The expo-sqlite starter is copied from templates/ (no network scaffold), then installed. Same install step as above.
+  if [ "$(python3 -c 'import json; print(json.load(open("data/task.json")).get("boilerplate") or "")')" = "expo-sqlite-starter-template" ] && [ ! -f package.json ]; then
+    if (cd "$ROOT/templates/expo-sqlite-starter-template" && tar --exclude=./node_modules --exclude=./dist --exclude=./.expo -cf - .) | (cd "$RUN_DIR" && tar -xf -) \
+       && (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null NPM_CONFIG_FUND=false timeout 900 npm install > scaffold-install.log 2>&1); then
+      ev run info "copied the expo-sqlite starter template and installed it"
+    else
+      ev run error "copying the expo-sqlite starter template failed (see $RUN_DIR/scaffold-install.log)"
+      echo "scaffold failed; log: $RUN_DIR/scaffold-install.log"
       exit 1
     fi
   fi
@@ -155,7 +167,7 @@ for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
     [ -s "$GATE_LIST.only" ] || { echo "no gate matches: $ONLY" >&2; exit 2; }
     mv "$GATE_LIST.only" "$GATE_LIST"
   fi
-  if [ "$(python3 -c 'import json; print(json.load(open("data/task.json")).get("boilerplate") or "")')" = "expo-default" ] && [ -f package.json ]; then
+  if is_pkg_template "$(python3 -c 'import json; print(json.load(open("data/task.json")).get("boilerplate") or "")')" && [ -f package.json ]; then
     # the official template pins the expo its SDK was built for; keep that version (npm view returns a newer major the template does not match)
     EXPO_VER="$(python3 -c 'import json; print(json.load(open("package.json"))["dependencies"]["expo"].lstrip("~^"))' 2>/dev/null || true)"
   else

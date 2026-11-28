@@ -38,8 +38,8 @@ class BoilerplateTest(unittest.TestCase):
         self.assertEqual(serve_web.normalize_boilerplate(""), "expo-default")
         self.assertEqual(serve_web.normalize_boilerplate(None), "expo-default")
 
-    def test_wizard_offers_only_the_expo_template(self):
-        self.assertEqual(serve_web.BOILERPLATE_OPTIONS, ("expo-default",))
+    def test_wizard_offers_the_expo_template_and_the_sqlite_starter(self):
+        self.assertEqual(serve_web.BOILERPLATE_OPTIONS, ("expo-default", "expo-sqlite-starter-template"))
         self.assertEqual(serve_web.STARTERS["expo-default"]["providers"], {})
 
     def test_hidden_starters_stay_in_code_but_are_rejected(self):
