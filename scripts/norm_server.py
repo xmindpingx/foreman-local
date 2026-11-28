@@ -4,6 +4,10 @@ t = r / "test"
 files = list(r.glob("*.js")) + list(r.glob("*.sh"))
 if t.is_dir():
     files += list(t.glob("*.js")) + list(t.glob("*.sh"))
+# expo app tests live under the run folder's __tests__ (not server/)
+app_tests = pathlib.Path(sys.argv[1]) / "__tests__"
+if app_tests.is_dir():
+    files += list(app_tests.glob("*.js"))
 for p in files:
     try:
         s = p.read_text()
