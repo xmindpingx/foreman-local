@@ -149,7 +149,13 @@ class IgniteObytesOptionsTest(unittest.TestCase):
 
 class AppGatesTest(unittest.TestCase):
     def test_wizard_offers_only_the_app_gates(self):
-        self.assertEqual(serve_web.GATE_OPTIONS, ("G1_install_app", "G3_web_bundle", "G6_app_tests"))
+        self.assertEqual(serve_web.GATE_OPTIONS, ("G1_install_app", "G3_web_bundle", "G6_app_tests", "G9_browser_smoke"))
+
+    def test_browser_smoke_gate_runs_after_the_web_export(self):
+        got = serve_web.checks_for(["G9_browser_smoke"])
+        self.assertEqual(list(got), ["G3_web_bundle", "G9_browser_smoke"])
+        self.assertTrue(got["G9_browser_smoke"].endswith("gate_browser_smoke.py dist"))
+        self.assertNotIn("G7_server_tests", got)
 
     def test_server_gates_are_kept_but_not_offered(self):
         for g in ("G1_install_server", "G7_server_tests", "G8_e2e"):

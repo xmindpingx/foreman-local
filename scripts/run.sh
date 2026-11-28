@@ -140,6 +140,10 @@ if [ "$MODE" = auto ]; then
   if ! has_server_gates; then
     PLAN_MSG="Read data/task.json. Write data/steps.md containing only 6 to 10 numbered build steps for a hello-world Expo app (the official default template is already copied into this folder). Each step names the exact files it edits and the command to run after it. Step 1 must read the expo version already pinned in package.json (the template pins it: use that version; do not run npm view and do not pick a newer one). Later steps run 'npm install' to refresh package-lock.json before any 'npm ci' step, and run the gate commands in data/task.json. No login, no registration, no database, no server. $ADDON_BRIEF Never use global installs or anything outside this run folder. Nothing else in the file. Write it with the write tool, then stop. Do not ask questions. Do not write product code in this phase. Do not write any other file."
   fi
+  if [ "$TASK_DECISION_LOG" = 1 ] && [ -f "$ROOT/docs/decisions/model-brain.md" ]; then
+    # The plan is where the architect makes its decisions, so it gets the brain too, not only failing gates.
+    PLAN_MSG="$PLAN_MSG"$'\n\n'"Decisions from earlier fixes (read before you write steps; do not plan anything listed under avoid):"$'\n'"$(cat "$ROOT/docs/decisions/model-brain.md")"
+  fi
   for plan_try in 1 2 3; do
     echo "phase 1: plan (try $plan_try)"
     opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \

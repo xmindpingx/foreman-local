@@ -118,3 +118,17 @@ Correction to note 2. Single-page output hid the problem; it did not fix it.
 **Verified.** Export exits 0. G7 gate passes on /, /todo and /settings. Headless check shows "Focus", the Home/To-do/Settings tabs, and 0 console errors. Jest passes 14 tests.
 
 **Harness rule.** An Expo router app must have "main": "expo-router/entry". The gate fails on a placeholder entry, but only when the placeholder renders different HTML than the server.
+
+
+## Self-fix note 4: the brain never reached the daddy-do build, and G7 was not wired (2026-11-28)
+
+**What happened.** The daddy-do run printed "RUN PASS". G1, G3 and G6 passed, but the web app still crashed with React #418, the bug in note 3. Two gaps caused it. First, run.sh gave the brain only to failing-gate fix prompts. G3 and G6 passed, so no fix prompt ran, and the architect's plan prompt never had the brain. Second, the browser smoke gate was never in the run's checks, so nothing loaded the page.
+
+**Fix.**
+- The expo-sqlite template now ships the note 3 fix: "main" is expo-router/entry, web output is "single", and metro.config.js adds wasm.
+- The browser smoke gate is wired as G9_browser_smoke, not G7. run.sh routes every G7_* key to the server recipe. G9 runs after G3 and serves its dist. serve_web.checks_for adds G3 when G9 is chosen.
+- run.sh adds the brain to the plan prompt when decision_log is on.
+
+**Harness rule.** A run is not PASS on G1, G3 and G6 alone. The browser smoke gate must also pass.
+
+**Correction to note 3.** Its line "The gate fails on a placeholder entry" was wrong when written: no browser gate ran. G9_browser_smoke is the check that catches it.

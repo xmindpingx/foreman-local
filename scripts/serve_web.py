@@ -75,8 +75,15 @@ def normalize_boilerplate(value) -> str:
 
 SKILLS_DIR = Path("/home/dad/projects/ForeManLocal/skills")
 SKILL_DEFAULTS = Path("/home/dad/projects/ForeManLocal/config/skill-defaults.json")
-GATE_OPTIONS = ("G1_install_app", "G3_web_bundle", "G6_app_tests")  # the hello-world gates: install, web export, jest
-GATE_COMMANDS = {"G1_install_app": "npm ci", "G3_web_bundle": "npx expo export --platform web", "G6_app_tests": "npx jest"}
+# G9 is the browser smoke gate (the brain calls it G7). G7_* is taken by the server tests in run.sh,
+# which routes G7_* to the server recipe, so the browser gate uses G9_browser_smoke. It runs last: it needs G3's dist.
+GATE_OPTIONS = ("G1_install_app", "G3_web_bundle", "G6_app_tests", "G9_browser_smoke")
+GATE_COMMANDS = {
+    "G1_install_app": "npm ci",
+    "G3_web_bundle": "npx expo export --platform web",
+    "G6_app_tests": "npx jest",
+    "G9_browser_smoke": "python3 /home/dad/projects/ForeManLocal/scripts/gate_browser_smoke.py dist",
+}
 # Server gates stay in code for later. They need a backend, login and SQLite, which the hello-world does not use.
 LATER_GATE_COMMANDS = {
     "G1_install_server": "cd server && npm ci",
@@ -87,7 +94,10 @@ LATER_GATE_COMMANDS = {
 
 def checks_for(gates, server=False) -> dict:
     """The checks map run.sh reads from task.json: each chosen gate's command, in wizard order."""
-    checks = {g: GATE_COMMANDS[g] for g in GATE_OPTIONS if g in gates}
+    chosen = set(gates)
+    if "G9_browser_smoke" in chosen:
+        chosen.add("G3_web_bundle")  # the smoke gate serves the dist that G3 exports, so G3 must run first
+    checks = {g: GATE_COMMANDS[g] for g in GATE_OPTIONS if g in chosen}
     if server:
         checks.update(LATER_GATE_COMMANDS)  # the server gates run only when the wizard chose a server
     return checks
