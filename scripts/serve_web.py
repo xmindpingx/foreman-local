@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -396,6 +397,39 @@ def _first(qs, key):
     return values[0] if values else None
 
 
+RUN_NAME = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
+
+
+def run_active() -> bool:
+    # True when a harness run.sh process is already running.
+    out = subprocess.run(["pgrep", "-f", "scripts/run.sh --auto"], capture_output=True, text=True)
+    return out.returncode == 0 and bool(out.stdout.strip())
+
+
+def start_run(task_name: str) -> dict:
+    # Starts scripts/run.sh --auto for the saved task, detached, with its output in runs/.
+    if not RUN_NAME.match(task_name):
+        return {"started": False, "reason": "task name has characters run.sh cannot take"}
+    if run_active():
+        return {"started": False, "reason": "a run is already active"}
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    log = PROJECT / "runs" / f"wizard-{task_name}-{stamp}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "ab") as out:
+        proc = subprocess.Popen(
+            ["bash", str(PROJECT / "scripts" / "run.sh"), "--auto", task_name],
+            cwd=str(PROJECT), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    return {"started": True, "pid": proc.pid, "log": str(log)}
+
+
+def start_run_after(plan_proc, task_name: str) -> None:
+    # The feature plan must finish first, so the agent can read data/feature-plan.md.
+    plan_proc.wait()
+    start_run(task_name)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
         data = body.encode() if isinstance(body, str) else body
@@ -498,11 +532,16 @@ class Handler(BaseHTTPRequestHandler):
             }
             TASK.parent.mkdir(parents=True, exist_ok=True)
             TASK.write_text(json.dumps(task, indent=2))
+            run = None
             if task["feature_logic"]:
-                # gemini-relay plans the feature logic in the background; the wizard does not wait for it.
-                subprocess.Popen([sys.executable, str(PROJECT / "scripts" / "feature_plan.py"), str(TASK)],
-                                 start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return self._send(200, json.dumps({"ok": True, "task": task}))
+                # gemini-relay plans the feature logic first; the run starts once that plan is written.
+                plan = subprocess.Popen([sys.executable, str(PROJECT / "scripts" / "feature_plan.py"), str(TASK)],
+                                        start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                threading.Thread(target=start_run_after, args=(plan, task["task"]), daemon=True).start()
+                run = {"started": "after feature plan"}
+            else:
+                run = start_run(task["task"])
+            return self._send(200, json.dumps({"ok": True, "task": task, "run": run}))
         url = urllib.parse.urlsplit(self.path)
         if url.path in ("/api/reply", "/api/stop"):
             n = int(self.headers.get("Content-Length") or 0)
