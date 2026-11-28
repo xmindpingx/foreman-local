@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ForeManLocal launcher. Holds the shared GPU lock (GOD_MODE/tools/gpu_lock.py) while OpenCode runs.
 #   scripts/run.sh                  interactive TUI (pick foreman-local in the UI). The lock holder is this shell's PID.
-#   scripts/run.sh --auto [slug]    unattended run in a fresh folder runs/<task>-<time>/.
+#   scripts/run.sh --auto [slug]    unattended run in a fresh folder runs/<app-slug>-<variation>-<time>/ (runs/<task>-<time>/ without an app name).
 #                                   Plan, then one gate at a time; the jury's verdict decides PASS or FAIL, not OpenCode's exit code.
 #                                   The slug must match data/task.json, or the run is refused.
 #   scripts/run.sh --resume <run folder> [GATE ...]   skip the plan and rerun only the named gates (default: those that still fail) in that folder, then the jury.
@@ -36,6 +36,10 @@ if [ -n "$SLUG" ] && [ "$SLUG" != "$TASK" ]; then
 fi
 
 python3 scripts/apply_overrides.py
+# Counted tries per gate come from the task (gate_tries, 1 to 5; default 3). Off-track replies count as tries too.
+GATE_TRIES="$(python3 -c 'import json; print(min(5, max(1, int(json.load(open("data/task.json")).get("gate_tries", 3)))))')"
+# Harness options from the wizard (data/task.json). Tasks written before these existed keep the old defaults.
+eval "$(python3 -c 'import json; t = json.load(open("data/task.json")); print("TASK_OFFTRACK=%d" % int(t.get("offtrack_secs", 5))); print("TASK_FALLBACK=%d" % (1 if t.get("harness_fallback", True) else 0)); print("TASK_DECISION_LOG=%d" % (1 if t.get("decision_log", True) else 0))')"
 # The agent that does phases 2 and 3 (build and fix). foreman-local (FM_architect) is the default because it makes
 # real tool calls; FM_coder printed tool calls as plain JSON text on 2026-11-27 and built nothing.
 # The jury credits the model of that agent, read from the generated OpenCode config.
@@ -74,7 +78,8 @@ if [ "$MODE" = auto ]; then
     RUN_DIR="$RESUME"
     echo "resuming $RUN_DIR${ONLY:+ (gates: $ONLY)}"
   else
-    RUN_DIR="$ROOT/runs/${TASK}-$(date +%Y%m%d-%H%M%S)"
+    RUN_PREFIX="$(python3 "$ROOT/scripts/app_identity.py" --prefix "$ROOT/data/task.json" 2>/dev/null || echo "$TASK")"
+    RUN_DIR="$ROOT/runs/${RUN_PREFIX}-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$RUN_DIR/data"
     # The generated OpenCode config travels with the run, so the agent, providers and policies are the same.
     cp -r "$ROOT/.opencode" "$ROOT/opencode.json" "$RUN_DIR/"
@@ -90,13 +95,39 @@ if [ "$MODE" = auto ]; then
   cd "$RUN_DIR"
   ev() { python3 "$ROOT/scripts/notify.py" event "$RUN_DIR" "$1" "$2" "$3" >/dev/null 2>&1 || true; }  # ev <kind> <level info|warn|error|done> <message>; warn, error and done also push
   ev run info "run started: $TASK${RESUME:+ (resume)}"
+  # Scaffold: when the wizard chose the Expo default template, copy the official template into this folder once
+  # (Expo Router, no login, no database), then install its dependencies so npm ci works for the install gate.
+  # Runs before the plan so the architect sees package.json. Skipped on resume, where package.json already exists.
+  has_server_gates() { python3 -c 'import json, sys; c = json.load(open("data/task.json")).get("checks") or {}; sys.exit(0 if any(k in c for k in ("G1_install_server", "G7_server_tests", "G8_e2e")) else 1)'; }
+  if [ "$(python3 -c 'import json; print(json.load(open("data/task.json")).get("boilerplate") or "")')" = "expo-default" ] && [ ! -f package.json ]; then
+    SCAFFOLD_TMP="$(mktemp -d)"
+    if ( cd "$SCAFFOLD_TMP" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null NPM_CONFIG_FUND=false timeout 600 npx --yes create-expo-app@latest app --template default@sdk-55 --no-install --yes > scaffold.log 2>&1 ) \
+       && (cd "$SCAFFOLD_TMP/app" && tar --exclude=./.git -cf - .) | (cd "$RUN_DIR" && tar -xf -) \
+       && (cd "$RUN_DIR" && env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null NPM_CONFIG_FUND=false timeout 900 npm install > scaffold-install.log 2>&1); then
+      ev run info "scaffolded the Expo default template and installed it"
+      rm -rf "$SCAFFOLD_TMP"
+    else
+      ev run error "scaffolding the Expo default template failed (see $SCAFFOLD_TMP/scaffold.log)"
+      echo "scaffold failed; log: $SCAFFOLD_TMP/scaffold.log"
+      exit 1
+    fi
+  fi
+  # The wizard's app name goes into the generated app (app.json name and slug, package.json name). No-op without app_name.
+  python3 "$ROOT/scripts/app_identity.py" "$RUN_DIR" "$RUN_DIR/data/task.json" || ev run warn "could not apply the app name"
   # Phase 1: the architect (foreman-local, FM_architect) writes the plan only. The plan is checked
   # (scripts/check_plan.py) and sent back up to 2 times with the list of problems.
   if [ -z "$RESUME" ]; then
-  PLAN_FILES="package.json tsconfig.json app.json server/package.json server/test/e2e.sh"
+  PLAN_FILES="package.json tsconfig.json app.json"  # the server files are added below only when a server gate is chosen
+  if has_server_gates; then
+    PLAN_FILES="$PLAN_FILES server/package.json server/test/e2e.sh"
+  fi
   GATES="$(python3 -c 'import json; print(" ".join(json.load(open("data/task.json"))["checks"]))')"
+  ADDON_BRIEF="$(python3 "$ROOT/scripts/addons.py" --brief "$RUN_DIR/data/task.json" 2>/dev/null || true) $(python3 "$ROOT/scripts/wizard_flow.py" --brief "$RUN_DIR/data/task.json" 2>/dev/null || true)"
   # The harness writes plan.md from a fixed skeleton. The architect writes only data/steps.md (numbered steps).
-  PLAN_MSG="Read data/task.json. Write data/steps.md containing only 8 to 15 numbered build steps for this spec. Each step names the exact files it creates or edits and the command to run after it. Step 1 must run 'npm view expo version' and use that real version. Step 2 creates package.json. Later steps run 'npm install' to create package-lock.json before any 'npm ci' step, because npm ci fails without a lockfile. Create server/package.json and run 'cd server && npm install' before any server 'npm ci'. Never use global installs (npm install -g) or anything outside this run folder. Nothing else in the file. Write it with the write tool, then stop. Do not ask questions. Do not write product code in this phase. Do not write any other file."
+  PLAN_MSG="Read data/task.json. Write data/steps.md containing only 8 to 15 numbered build steps for this spec. Each step names the exact files it creates or edits and the command to run after it. Step 1 must run 'npm view expo version' and use that real version. Step 2 creates package.json. Later steps run 'npm install' to create package-lock.json before any 'npm ci' step, because npm ci fails without a lockfile. $ADDON_BRIEF Create server/package.json and run 'cd server && npm install' before any server 'npm ci'. Never use global installs (npm install -g) or anything outside this run folder. Nothing else in the file. Write it with the write tool, then stop. Do not ask questions. Do not write product code in this phase. Do not write any other file."
+  if ! has_server_gates; then
+    PLAN_MSG="Read data/task.json. Write data/steps.md containing only 6 to 10 numbered build steps for a hello-world Expo app (the official default template is already copied into this folder). Each step names the exact files it edits and the command to run after it. Step 1 must read the expo version already pinned in package.json (the template pins it: use that version; do not run npm view and do not pick a newer one). Later steps run 'npm install' to refresh package-lock.json before any 'npm ci' step, and run the gate commands in data/task.json. No login, no registration, no database, no server. $ADDON_BRIEF Never use global installs or anything outside this run folder. Nothing else in the file. Write it with the write tool, then stop. Do not ask questions. Do not write product code in this phase. Do not write any other file."
+  fi
   for plan_try in 1 2 3; do
     echo "phase 1: plan (try $plan_try)"
     opencode run --auto --archived --agent foreman-local --title "$TASK-plan" "$PLAN_MSG" \
@@ -124,7 +155,12 @@ for name, cmd in json.load(open(sys.argv[1]))["checks"].items():
     [ -s "$GATE_LIST.only" ] || { echo "no gate matches: $ONLY" >&2; exit 2; }
     mv "$GATE_LIST.only" "$GATE_LIST"
   fi
-  EXPO_VER="$(env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 60 npm view expo version 2>/dev/null | tail -n 1)"
+  if [ "$(python3 -c 'import json; print(json.load(open("data/task.json")).get("boilerplate") or "")')" = "expo-default" ] && [ -f package.json ]; then
+    # the official template pins the expo its SDK was built for; keep that version (npm view returns a newer major the template does not match)
+    EXPO_VER="$(python3 -c 'import json; print(json.load(open("package.json"))["dependencies"]["expo"].lstrip("~^"))' 2>/dev/null || true)"
+  else
+    EXPO_VER="$(env -u npm_config_userconfig NPM_CONFIG_USERCONFIG=/dev/null timeout 60 npm view expo version 2>/dev/null | tail -n 1)"
+  fi
   fix_json() {  # the agent's write tool sometimes leaves literal backslash-n instead of newlines; repair only when that makes it parse
     python3 - "$RUN_DIR" "${EXPO_VER:-}" <<'PY'
 import json, pathlib, re, sys
@@ -356,7 +392,7 @@ PY
   }
   OFFTRACK_PAT='would you like|could you (please )?provide|what would you like|if not, what|\.secrets|vercel_token|access token|credential'  # any off-track sign, checked after each try
   OFFTRACK_KILL_PAT='would you like|could you (please )?provide|what would you like|if not, what|do you want me to'  # only questions stop a try early; credential words appear in valid test output
-  OFFTRACK_SECS="${OFFTRACK_SECS:-5}"
+  OFFTRACK_SECS="${OFFTRACK_SECS:-$TASK_OFFTRACK}"
   run_try() {  # $1 = prompt, $2 = log file. One opencode try. A question phrase that stays in the newest output for OFFTRACK_SECS seconds stops the try (WATCH_KILLED=1).
     local pid now started=0
     WATCH_KILLED=0
@@ -408,8 +444,9 @@ PY
       COUNTED=0
       OFFTRACK=0
       OFF_STRIKES=0
+      GATE_OK=0
       for try in 1 2 3 4 5; do
-        [ "$COUNTED" -ge 3 ] && break
+        [ "$COUNTED" -ge "$GATE_TRIES" ] && break
         REPLY_LINE=""
         if [ -f "$RUN_DIR/inbox/stop" ]; then mv "$RUN_DIR/inbox/stop" "$RUN_DIR/inbox/stop.done"; ev run error "stopped from the console before $GNAME try $try"; echo "STOPPED from the console"; exit 1; fi
         REPLY="$(read_inbox)"
@@ -431,6 +468,17 @@ Files in this folder right now:
 $FILES
 $PREV$REPLY_LINE
 Before editing, load the skills expo-app-build-repair and expo-gap-fillers with the skill tool and follow them. Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. For the server gates (G1_install_server, G7_server_tests, G8_e2e) first read /home/dad/projects/ForeManLocal/skills/foreman-express-server/SKILL.md with the read tool and follow it exactly (it is also installed as the skill foreman-express-server); for app test problems the skill file /home/dad/.agents/skills/react-native-testing/SKILL.md explains @testing-library/react-native. Fixed requirements for this app: the current Expo version is $EXPO_VER, use exactly that for expo (never an older one from memory); package.json must be valid JSON with real newlines (no backslash-n text) and its dependencies must include expo, react and react-native (versions from npm view, plus whatever the app imports), and the run must stay installable with npm ci; app.json must have expo.platforms set to [\"ios\",\"android\",\"web\"]; for web export also react-dom and react-native-web (install with npx expo install so versions match, then refresh package-lock.json); LAYOUT: the Expo app lives at the run folder root (root package.json, app.json, App.js, __tests__, jest config) and the root package.json must set "main" to "node_modules/expo/AppEntry.js" and have an App.js at the root exporting the App component; the server/ folder holds only the Express server, its own package.json (express, sqlite and similar) and server/test, and never Expo or React packages; app tests live in __tests__ or *.test.js files and run with npx jest (add jest and jest-expo as devDependencies and set the jest preset to jest-expo in package.json; do not create a babel config or .babelrc (expo supplies it); never add babel-preset-expo to package.json (expo already provides it); every package a test imports, such as @testing-library/react-native or react-test-renderer, must first be installed with npm install --save-dev <name>); the server needs server/test/*.test.js tests for node --test (written with require of node:test and node:assert, not mocha, chai or jest, and every other package a test needs installed in server/ first) and an executable server/test/e2e.sh written with the file Write tool (never with echo or a heredoc typed into a shell command) that: sets PORT=3199, runs PORT=3199 node server/index.js in the background (the server must listen on process.env.PORT when run directly), waits up to 20 seconds with curl -sf http://127.0.0.1:3199/health, POSTs JSON to /register and then /login with curl -sf -H 'Content-Type: application/json' -d '{"username":"u1","password":"p1"}', treats a non-zero curl exit as failure, does not use jq, kills the server on exit with trap, and exits 0 on success. After writing it, run chmod +x server/test/e2e.sh and bash server/test/e2e.sh yourself. Never scaffold the app into a subfolder (no create-expo-app or expo init with a folder name): every Expo app file goes directly in this folder root. If a subfolder such as expo-baseline/ already holds the app, move its contents up into this folder (replacing the placeholder package.json), delete that subfolder, then run npm install. Never append to a JSON file with echo or >>; rewrite the whole file so it stays valid JSON. Never type a package version from memory: add packages with npx expo install <name> (for Expo-related packages, including jest-expo) or npm install <name>, which pick versions that exist; a version that does not exist makes npm ci fail. Never pin react or react-native by hand: after installing expo, run npx expo install --fix in the run folder so react, react-native and every Expo package get the versions that match this SDK (an old react-native makes the iOS and Android bundles fail with Unable to resolve react-native/Libraries paths). After any dependency change, rerun npm install so package-lock.json matches, and finish by running npm ci in the run folder to confirm it still exits 0. If the error says a file or folder does not exist, create it first (mkdir -p, then write its files); running npm install somewhere else does not fix it. You are only done when you have run the exact gate command above, from this folder, and it exited 0. BACKEND: server/index.js must be a real Express app that listens on process.env.PORT or 3000 when run directly (node server/index.js) and exports the app with module.exports = { app } (call app.listen only when require.main === module) so tests can use it; unit tests in server/test must do const { app } = require('../index.js'), start it with const server = app.listen(0), read the port from server.address().port, call /health, /register and /login with fetch against that port, and close the server in an after() hook; a test must never fetch a hard-coded port such as 3000 and never assume a server is already running; the root package.json start script is expo start, which never exits, so server/test/e2e.sh must start the backend with node server/index.js in the background (save its PID), wait by polling with curl until it answers (max 20 seconds), run its curl checks with a JSON content type header, and stop the backend by that PID in a trap; never run npm run start or expo start there, never use pkill. Run every command in the foreground and wait for it to exit; never start a command in the background and wait for it (a background job leaves this run stuck until it times out), and test a server only through a script that starts it, checks it and stops it before exiting. The server (server/index.js) must be plain Node using express and better-sqlite3 or sqlite3: every package it imports or requires must be listed in server/package.json dependencies and installed with npm install inside server/ so that npm ci still works; it must read PORT from the environment (default 3000), answer GET /health with status 200 and JSON {\"status\":\"ok\"}, and implement POST /register and POST /login that store users in SQLite with hashed passwords and return real JSON (never placeholder text). Server tests (G7) are plain Node files named server/test/<name>.test.js using only the built-in runner: const test = require('node:test'); const assert = require('node:assert'); test('name', async () => { assert.strictEqual(1, 1); }); - the test callback's argument has no ok or plan method, and jest is not available there. Do not ask questions. Never run npm config commands or edit any file outside this run folder. Do not write a summary or a Next Actions list; stop when the command exits 0."
+        case "$GNAME" in G1_install_app|G3_web_bundle|G6_app_tests)
+          # App gates get their own short prompt: the app is a hello-world with no login, no registration and no database.
+          GMSG="Gate $GNAME must pass. Its command, run from this folder, is: $GCMD
+It currently fails with:
+$TAIL$LINTLINE
+
+Files in this folder right now:
+$FILES
+$PREV$REPLY_LINE
+This folder is an Expo app (the official default template, already copied in). Read data/task.json for the goal. Make only this gate pass: edit the files it needs, run the command yourself, and fix errors until it exits 0. Do not break gates that already pass. Keep it a simple hello-world: no login, no registration, no database, no backend. Keep the expo version already in package.json; do not upgrade expo. Use npx expo install <name> for Expo packages and npm install <name> for the rest, so the versions exist; after installing, run npx expo install --fix. Never pin react or react-native by hand. package.json must be valid JSON. For the jest gate, tests live in __tests__ or *.test.js files and run with npx jest. Nobody can answer questions: do not ask, act and run the commands. Do not write a summary; stop when the command exits 0." ;;
+        esac
         if [ "$OFFTRACK" = 1 ]; then
           HINT=""
           if [ -f "$ROOT/scripts/gate_hint.py" ]; then HINT="$(python3 "$ROOT/scripts/gate_hint.py" "$RUN_DIR" "$GNAME" 2>/dev/null || true)"; fi
@@ -449,6 +497,9 @@ RULES: nobody can answer questions, so never ask the user anything; act and run 
 RECIPE (follow it exactly, writing every file with the Write tool):
 $(cat "$ROOT/skills/foreman-express-server/SKILL.md")" ;;
         esac
+        if [ "$TASK_DECISION_LOG" = 1 ] && [ -f "$ROOT/docs/decisions/model-brain.md" ]; then
+          GMSG="$GMSG"$'\n\n'"Decisions from earlier fixes (read before you edit; do not repeat the avoid items):"$'\n'"$(cat "$ROOT/docs/decisions/model-brain.md")"
+        fi
         run_try "$GMSG" "$RUN_DIR/gate-$GNAME-try$try.log"
         AFTER="$(gate_snapshot)"
         if [ "$WATCH_KILLED" = 1 ]; then OFFTRACK=1; echo "  [$GNAME] watchdog stopped try $try: off-track for ${OFFTRACK_SECS}s"; fi
@@ -456,27 +507,24 @@ $(cat "$ROOT/skills/foreman-express-server/SKILL.md")" ;;
           OFFTRACK=1
           echo "  [$GNAME] off-track reply (a failed try; reset next)"
         fi
-        if run_gate "$GCMD"; then echo "  [$GNAME] PASS"; ev gate info "$GNAME passed on try $try"; break; fi
+        if run_gate "$GCMD"; then echo "  [$GNAME] PASS"; ev gate info "$GNAME passed on try $try"; GATE_OK=1; break; fi
         echo "  [$GNAME] still failing"
         # Every failed try uses up one of the 3 counted tries, off-track or not. An off-track try used to be free,
         # so a gate could loop on questions without ever reaching the limit (runs F, G7 and G8, 2026-11-27).
         COUNTED=$((COUNTED+1))
         if [ "$OFFTRACK" = 1 ]; then
-          OFF_STRIKES=$((OFF_STRIKES+1))
-          if [ "$OFF_STRIKES" -ge 2 ]; then
-            gate_issue "$GNAME" "off track twice; the reset try did not recover" "$RUN_DIR/gate-$GNAME-try$try.log"
-            break
-          fi
+          OFF_STRIKES=$((OFF_STRIKES+1))  # counted like any failed try; the gate ends only when the counted tries run out
         elif [ "$AFTER" = "$BEFORE" ]; then
           echo "  [$GNAME] no files changed"
         fi
-        if [ "$COUNTED" = 3 ] && [ "${HARNESS_FALLBACK:-1}" = 1 ]; then  # HARNESS_FALLBACK=0 turns the scaffolding off to measure the model alone. The agent could not do it in 3 tries: harness scaffolding for the server gates only
+        if [ "$COUNTED" = "$GATE_TRIES" ] && [ "${HARNESS_FALLBACK:-$TASK_FALLBACK}" = 1 ]; then  # HARNESS_FALLBACK=0 turns the scaffolding off to measure the model alone. The agent could not do it in 3 tries: harness scaffolding for the server gates only
           case "$GNAME" in G7_*|G8_*)
             python3 "$ROOT/scripts/server_fallback.py" "$RUN_DIR" "$GNAME" > /dev/null 2>&1 || true
             if run_gate "$GCMD"; then echo "  [$GNAME] PASS (harness fallback scaffolding)"; else echo "  [$GNAME] still failing after fallback"; fi ;;
           esac
         fi
       done
+      if [ "$GATE_OK" != 1 ]; then gate_issue "$GNAME" "no pass after $COUNTED counted tries" "$RUN_DIR/gate-$GNAME-try$COUNTED.log"; fi
     done < "$GATE_LIST"
     if python3 "$ROOT/scripts/jury.py" --workdir "$RUN_DIR" --model "$FM_MODEL"; then
       echo "RUN PASS after round $round: $RUN_DIR"

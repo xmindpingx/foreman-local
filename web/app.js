@@ -46,6 +46,7 @@ function showPage(i) {
 }
 document.getElementById("btn-back").addEventListener("click", () => showPage(page - 1));
 document.getElementById("btn-next").addEventListener("click", () => showPage(page + 1));
+loadFlow();
 
 function val(id) { return document.getElementById(id).value; }
 function lines(id) { return val(id).split("\n").map(s => s.trim()).filter(Boolean); }
@@ -53,8 +54,90 @@ function checkedValues(containerId) {
   return Array.from(document.querySelectorAll(`#${containerId} input[type=checkbox]:checked`)).map(b => b.value);
 }
 
+// Where the app runs, and what the server does. The rules come from /api/wizard-flow (scripts/wizard_flow.py).
+let FLOW = [];
+
+async function loadFlow() {
+  FLOW = await (await fetch("/api/wizard-flow")).json();
+  const box = document.getElementById("f-flow");
+  box.innerHTML = "";
+  for (const q of FLOW) {
+    const fs = document.createElement("fieldset");
+    fs.id = "q-" + q.id;
+    fs.className = "checklist";
+    const legend = document.createElement("legend");
+    legend.textContent = q.ask;
+    fs.appendChild(legend);
+    q.options.forEach((o, i) => {
+      const lab = document.createElement("label");
+      const inp = document.createElement("input");
+      inp.type = q.type === "multi" ? "checkbox" : "radio";
+      inp.name = q.id;
+      inp.value = o.value;
+      if (q.type === "choice" && (q.default ? o.value === q.default : i === 0)) inp.checked = true;
+      lab.appendChild(inp);
+      lab.append(" " + o.label);
+      fs.appendChild(lab);
+    });
+    box.appendChild(fs);
+  }
+  box.addEventListener("change", refreshFlow);
+  refreshFlow();
+}
+
+function answersNow() {
+  const a = {};
+  for (const q of FLOW) {
+    const picked = Array.from(document.querySelectorAll(`#f-flow input[name="${q.id}"]:checked`)).map(i => i.value);
+    a[q.id] = q.type === "multi" ? picked : (picked[0] ?? null);
+  }
+  return a;
+}
+
+function isShown(q, a) {
+  const c = q.show_if;
+  if (!c) return true;
+  if (c.equals !== undefined) return a[c.id] === c.equals;
+  return (a[c.id] || []).some(v => c.any.includes(v));
+}
+
+function presumed(q, a) {
+  if (!q.default_when_any) return null;
+  for (const [need, tier] of Object.entries(q.default_when_any)) {
+    if ((a.server_needs || []).includes(need)) return tier;
+  }
+  return q.default;
+}
+
+// Show the questions that apply. Pre-select the presumed answer when the answers that presume it change,
+// so a choice the person makes by hand is not overwritten by the next change.
+function refreshFlow() {
+  const a = answersNow();
+  for (const q of FLOW) {
+    const fs = document.getElementById("q-" + q.id);
+    const on = isShown(q, a);
+    fs.style.display = on ? "" : "none";
+    const want = presumed(q, a);
+    if (on && want && fs.dataset.presumed !== want) {
+      const r = fs.querySelector(`input[value="${want}"]`);
+      if (r) r.checked = true;
+      fs.dataset.presumed = want;
+    }
+  }
+}
+
+function flowAnswers() {
+  const a = answersNow();
+  const out = {};
+  for (const q of FLOW) if (isShown(q, a)) out[q.id] = a[q.id];
+  return out;
+}
+
 function buildBody() {
   return {
+    app_name: val("f-appname"),
+    addons: checkedValues("f-addons"),
+    ...flowAnswers(),
     task: val("f-slug"),
     goal: val("f-goal"),
     boilerplate: val("f-boilerplate"),
@@ -78,6 +161,9 @@ function buildBody() {
     skills: checkedValues("f-skills"),
     boilerplate_providers: providerChoices(),
     self_document: document.getElementById("f-selfdoc").checked,
+    harness_fallback: document.getElementById("f-fallback").checked,
+    decision_log: document.getElementById("f-decisionlog").checked,
+    search_fallback_starter: document.getElementById("f-search-fallback").checked,
   };
 }
 
@@ -95,7 +181,7 @@ function fillStarters(starters) {
     const o = document.createElement("option");
     o.value = s.id;
     o.textContent = s.label;
-    o.selected = s.id === "rnr-starter";
+    o.selected = s.id === "expo-default";
     sel.appendChild(o);
   });
   sel.addEventListener("change", renderProviders);

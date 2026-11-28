@@ -45,10 +45,19 @@
     </div>
     <div class="step wizard-page">
       <h3>Task basics</h3>
+      <label for="f-boilerplate">Template <span class="hint">Expo's official default template: Expo Router, no login, no database. Other starters return after a successful run.</span><select id="f-boilerplate"><option value="expo-default" selected>Expo default template (official)</option></select></label>
+      <label for="f-appname">App name <span class="hint">The business or website name. It becomes the app's name, its folder name and its title.</span><input id="f-appname" required placeholder="El Otro Lado"></label>
       <label for="f-slug">Task slug <span class="hint">Short lowercase identifier, used in logs and decisions (e.g. todo-smoke).</span><input id="f-slug" placeholder="demo-task"></label>
       <label for="f-goal">Goal <span class="hint">One-line, specific, testable outcome the task must achieve.</span><input id="f-goal" placeholder="One-line outcome..."></label>
-      <label for="f-boilerplate">Starter boilerplate <span class="hint">The base the app is built from. rnr-starter is the default.</span><select id="f-boilerplate"><option value="rnr-starter" selected>rnr-starter (50+ UI components)</option><option value="obytes">Obytes Starter (auth store, React Query, Maestro)</option><option value="expo-agent-templates">expo/agent-templates (official, agent rules)</option><option value="ignite">Ignite (CLI generators, MMKV)</option><option value="create-expo-stack">Create Expo Stack (npx rn-new)</option><option value="create-t3-turbo">Create T3 Turbo (Next.js + Expo monorepo)</option><option value="expo-local-first">Expo Local First / NativeLaunch (sync, paywalls)</option><option value="craft-rn">Craft React Native (copy-paste screens)</option></select></label>
       <div id="f-providers" class="checklist"></div>
+      <div id="f-flow"></div>
+      <div id="f-addons" class="checklist">
+        <p class="hint">Optional add-ons. Each one works with no login, no database and no backend.</p>
+        <label><input type="checkbox" value="dark_mode"> Dark mode</label>
+        <label><input type="checkbox" value="about_page"> About page</label>
+        <label><input type="checkbox" value="contact_links"> Contact links</label>
+        <label><input type="checkbox" value="image_gallery"> Image gallery</label>
+      </div>
     </div>
     <div class="step wizard-page">
       <h3>Constraints & acceptance criteria</h3>
@@ -68,6 +77,9 @@
       <label for="f-tries">Tries per gate (1-5) <span class="hint">Agent tries before a gate is marked failed.</span><input id="f-tries" type="number" min="1" max="5" value="3"></label>
       <label for="f-offtrack">Off-track timeout, seconds (1-60) <span class="hint">How long a reply can go without tool use before it is reset.</span><input id="f-offtrack" type="number" min="1" max="60" value="5"></label>
       <div><span class="hint">Gates to run — untick any to skip.</span><div id="f-gates" class="checklist"></div></div>
+      <label hidden style="display:none"><input type="checkbox" id="f-fallback"> Harness fallback after the last try <span class="hint">Off by default. When on, the harness may write minimal server files after the last counted try on G7/G8. Off measures the model alone.</span></label>
+      <label hidden style="display:none"><input type="checkbox" id="f-decisionlog" checked> Give the agent the decision log <span class="hint">On by default. Each gate try sees the fixes recorded in docs/decisions/model-brain.md, including what to avoid.</span></label>
+      <label hidden style="display:none"><input type="checkbox" id="f-search-fallback"> Search the other starter during automation runs <span class="hint">When a component or form is missing from the chosen starter, look in the other one (rnr-starter and Obytes). The search itself is not built yet; this option only records the choice.</span></label>
     </div>
     <div class="step wizard-page">
       <h3>Models & safety</h3>

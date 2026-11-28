@@ -34,12 +34,21 @@ class RunVerdictTest(unittest.TestCase):
             self.assertEqual(serve_web.current_run({"task": "expo-baseline"}, Path(d)), "expo-baseline-20261127-000009")
 
 class BoilerplateTest(unittest.TestCase):
-    def test_default_is_rnr_starter(self):
-        self.assertEqual(serve_web.normalize_boilerplate(""), "rnr-starter")
-        self.assertEqual(serve_web.normalize_boilerplate(None), "rnr-starter")
+    def test_default_is_expo_default_template(self):
+        self.assertEqual(serve_web.normalize_boilerplate(""), "expo-default")
+        self.assertEqual(serve_web.normalize_boilerplate(None), "expo-default")
+
+    def test_wizard_offers_only_the_expo_template(self):
+        self.assertEqual(serve_web.BOILERPLATE_OPTIONS, ("expo-default",))
+        self.assertEqual(serve_web.STARTERS["expo-default"]["providers"], {})
+
+    def test_hidden_starters_stay_in_code_but_are_rejected(self):
+        self.assertIn("obytes", serve_web.STARTERS)
+        with self.assertRaises(ValueError):
+            serve_web.normalize_boilerplate("obytes")
 
     def test_known_option_is_kept(self):
-        self.assertEqual(serve_web.normalize_boilerplate("obytes"), "obytes")
+        self.assertEqual(serve_web.normalize_boilerplate("expo-default"), "expo-default")
 
     def test_unknown_option_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -95,9 +104,10 @@ class WizardFieldsTest(unittest.TestCase):
 
 
 class StarterProvidersTest(unittest.TestCase):
-    def test_feature_specific_starters_are_offered(self):
+    def test_feature_specific_starters_are_hidden_until_a_run_succeeds(self):
         for sid in ("create-t3-turbo", "expo-local-first", "craft-rn", "create-expo-stack"):
-            self.assertIn(sid, serve_web.BOILERPLATE_OPTIONS)
+            self.assertIn(sid, serve_web.STARTERS)
+            self.assertNotIn(sid, serve_web.BOILERPLATE_OPTIONS)
 
     def test_default_providers_are_first_choice(self):
         self.assertEqual(serve_web.normalize_providers("create-expo-stack", None),
@@ -124,13 +134,36 @@ class IgniteObytesOptionsTest(unittest.TestCase):
         self.assertEqual(serve_web.STARTERS["ignite"]["providers"]["navigation"], ["react-navigation", "expo-router"])
         self.assertEqual(serve_web.normalize_providers("ignite", {"navigation": "expo-router"})["navigation"], "expo-router")
 
-    def test_obytes_styling_forms_choices(self):
-        self.assertEqual(serve_web.STARTERS["obytes"]["providers"]["styling"], ["nativewind", "uniwind"])
-        self.assertEqual(serve_web.STARTERS["obytes"]["providers"]["forms"], ["react-hook-form-zod", "tanstack-form-zod"])
+    def test_obytes_styling_forms_match_its_package_json(self):
+        self.assertEqual(serve_web.STARTERS["obytes"]["providers"]["styling"], ["uniwind"])
+        self.assertEqual(serve_web.STARTERS["obytes"]["providers"]["forms"], ["tanstack-form-zod"])
+
+    def test_rnr_starter_styling_forms_match_its_package_json(self):
+        self.assertEqual(serve_web.STARTERS["rnr-starter"]["providers"]["styling"], ["nativewind"])
+        self.assertEqual(serve_web.STARTERS["rnr-starter"]["providers"]["forms"], ["react-hook-form-zod"])
 
     def test_obytes_rejects_unlisted_styling(self):
         with self.assertRaises(ValueError):
             serve_web.normalize_providers("obytes", {"styling": "custom-stylesheet"})
+
+
+class AppGatesTest(unittest.TestCase):
+    def test_wizard_offers_only_the_app_gates(self):
+        self.assertEqual(serve_web.GATE_OPTIONS, ("G1_install_app", "G3_web_bundle", "G6_app_tests"))
+
+    def test_server_gates_are_kept_but_not_offered(self):
+        for g in ("G1_install_server", "G7_server_tests", "G8_e2e"):
+            self.assertIn(g, serve_web.LATER_GATE_COMMANDS)
+            self.assertNotIn(g, serve_web.GATE_OPTIONS)
+
+    def test_checks_map_has_each_chosen_gate_in_wizard_order(self):
+        got = serve_web.checks_for(["G6_app_tests", "G1_install_app"])
+        self.assertEqual(list(got), ["G1_install_app", "G6_app_tests"])
+        self.assertEqual(got["G1_install_app"], "npm ci")
+        self.assertEqual(got["G6_app_tests"], "npx jest")
+
+    def test_web_bundle_gate_command(self):
+        self.assertEqual(serve_web.checks_for(["G3_web_bundle"]), {"G3_web_bundle": "npx expo export --platform web"})
 
 
 if __name__ == "__main__":

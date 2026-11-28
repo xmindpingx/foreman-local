@@ -16,14 +16,17 @@ from pathlib import Path
 # notify.py sits beside this file; put this directory on the path so the import works however the server starts.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notify import console_token  # noqa: E402
+import wizard_flow  # noqa: E402
 
 WEB = Path("/home/dad/projects/ForeManLocal/web")
 
-# Starter boilerplates offered in the wizard. rnr-starter is the default for the baseline app.
+# Starter boilerplates. Only BOILERPLATE_OPTIONS are offered in the wizard; the rest stay here until a run succeeds.
 STARTERS = {
-    "rnr-starter": {"label": "rnr-starter (50+ UI components)", "providers": {}},
+    "expo-default": {"label": "Expo default template (official; Expo Router; no login, no database)", "providers": {}},
+    "rnr-starter": {"label": "rnr-starter (README claims 50+ UI components)",
+                    "providers": {"styling": ["nativewind"], "forms": ["react-hook-form-zod"]}},
     "obytes": {"label": "Obytes Starter (auth store, React Query, Maestro)",
-               "providers": {"styling": ["nativewind", "uniwind"], "forms": ["react-hook-form-zod", "tanstack-form-zod"]}},
+               "providers": {"styling": ["uniwind"], "forms": ["tanstack-form-zod"]}},
     "expo-agent-templates": {"label": "expo/agent-templates (official, agent rules)", "providers": {}},
     "ignite": {"label": "Ignite (CLI generators, MMKV)",
                "providers": {"navigation": ["react-navigation", "expo-router"]}},
@@ -35,8 +38,8 @@ STARTERS = {
                          "providers": {"payments": ["revenuecat"]}},
     "craft-rn": {"label": "Craft React Native (copy-paste screens)", "providers": {}},
 }
-BOILERPLATE_OPTIONS = tuple(STARTERS)
-DEFAULT_BOILERPLATE = "rnr-starter"
+BOILERPLATE_OPTIONS = ("expo-default",)
+DEFAULT_BOILERPLATE = "expo-default"
 
 
 def normalize_providers(starter, value) -> dict:
@@ -66,7 +69,22 @@ def normalize_boilerplate(value) -> str:
 
 SKILLS_DIR = Path("/home/dad/projects/ForeManLocal/skills")
 SKILL_DEFAULTS = Path("/home/dad/projects/ForeManLocal/config/skill-defaults.json")
-GATE_OPTIONS = ("G1_install_server", "G7_server_tests", "G8_e2e")
+GATE_OPTIONS = ("G1_install_app", "G3_web_bundle", "G6_app_tests")  # the hello-world gates: install, web export, jest
+GATE_COMMANDS = {"G1_install_app": "npm ci", "G3_web_bundle": "npx expo export --platform web", "G6_app_tests": "npx jest"}
+# Server gates stay in code for later. They need a backend, login and SQLite, which the hello-world does not use.
+LATER_GATE_COMMANDS = {
+    "G1_install_server": "cd server && npm ci",
+    "G7_server_tests": 'ls server/test/*.test.js > /dev/null && node --test "server/test/*.test.js"',
+    "G8_e2e": "bash server/test/e2e.sh",
+}
+
+
+def checks_for(gates, server=False) -> dict:
+    """The checks map run.sh reads from task.json: each chosen gate's command, in wizard order."""
+    checks = {g: GATE_COMMANDS[g] for g in GATE_OPTIONS if g in gates}
+    if server:
+        checks.update(LATER_GATE_COMMANDS)  # the server gates run only when the wizard chose a server
+    return checks
 MODEL_OPTIONS = ("FM_architect", "FM_coder", "FM_qwen3", "FM_qwen3_ablit")
 CONTEXT_OPTIONS = (8192, 16384, 24576, 32768)
 
@@ -132,6 +150,25 @@ def normalize_gates(value) -> list:
         raise ValueError("unknown gates: " + ", ".join(unknown))
     return chosen
 PROJECT = Path("/home/dad/projects/ForeManLocal")
+def addons_from_body(body) -> list:
+    """The add-ons the wizard checked, in fixed order (raises ValueError for anything unknown)."""
+    import addons
+    return addons.normalize_addons((body or {}).get("addons"))
+
+
+def task_identity(body) -> dict:
+    """The wizard's app name, and the slug made from it (raises ValueError when the name is missing)."""
+    import app_identity
+    return app_identity.identity((body or {}).get("app_name"))
+
+
+def harness_options(body) -> dict:
+    """Harness switches the wizard controls. The fallback is off unless asked for; the decision log is on unless turned off."""
+    return {"harness_fallback": bool(body.get("harness_fallback", False)),
+            "decision_log": bool(body.get("decision_log", True)),
+            "search_fallback_starter": bool(body.get("search_fallback_starter", False))}
+
+
 TASK = PROJECT / "data" / "task.json"
 VERDICTS = PROJECT / "data" / "jury_verdicts.jsonl"
 
@@ -150,7 +187,8 @@ def ollama_get(path: str):
 def current_run(task, runs_dir=None):
     """Name of the newest run folder for this task (runs/<task>-<time>), or None."""
     runs_dir = runs_dir or PROJECT / "runs"
-    name = (task or {}).get("task")
+    import app_identity
+    name = app_identity.run_prefix(task or {})
     if not name or not runs_dir.exists():
         return None
     folders = sorted(d.name for d in runs_dir.iterdir() if d.is_dir() and d.name.startswith(name + "-"))
@@ -373,12 +411,14 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, (WEB / "app.js").read_text(), "application/javascript")
         elif self.path == "/api/state":
             self._send(200, json.dumps(api_state()))
+        elif url.path == "/api/wizard-flow":
+            self._send(200, json.dumps(wizard_flow.FLOW))
         elif url.path == "/runs":
             self._send(200, (WEB / "runs.html").read_text().replace("__CONSOLE_TOKEN__", console_token()), "text/html")
         elif url.path == "/api/runs":
             self._send(200, json.dumps(api_runs()))
         elif url.path == "/api/skills":
-            self._send(200, json.dumps({"skills": list_skills(), "defaults": load_skill_defaults(), "starters": [{"id": k, "label": v["label"], "providers": v["providers"]} for k, v in STARTERS.items()], "gates": list(GATE_OPTIONS), "models": list(MODEL_OPTIONS), "contexts": list(CONTEXT_OPTIONS)}))
+            self._send(200, json.dumps({"skills": list_skills(), "defaults": load_skill_defaults(), "starters": [{"id": k, "label": v["label"], "providers": v["providers"]} for k, v in STARTERS.items() if k in BOILERPLATE_OPTIONS], "gates": list(GATE_OPTIONS), "models": list(MODEL_OPTIONS), "contexts": list(CONTEXT_OPTIONS)}))
         elif url.path == "/api/health":
             try:
                 self._send(200, json.dumps(api_health()))
@@ -412,6 +452,9 @@ class Handler(BaseHTTPRequestHandler):
                 offtrack = normalize_int(body.get("offtrack_secs"), 1, 60, 5)
                 gates = normalize_gates(body.get("gates"))
                 skills = normalize_skills(body.get("skills"), list_skills(), load_skill_defaults())
+                ident = task_identity(body)
+                addons_chosen = addons_from_body(body)
+                flow = wizard_flow.derive(body)
             except ValueError as e:
                 return self._send(400, json.dumps({"ok": False, "error": str(e)}))
             task = {
@@ -424,7 +467,14 @@ class Handler(BaseHTTPRequestHandler):
                 "gate_tries": tries,
                 "offtrack_secs": offtrack,
                 "gates": gates,
+                "checks": checks_for(gates, server=flow["runtime"] == "server"),
                 "skills": skills,
+                **ident,
+                "addons": addons_chosen,
+                "runtime": flow["runtime"],
+                "server_needs": flow["server_needs"],
+                "server_tier": flow["server_tier"],
+                "scores": flow["scores"],
                 "task": body.get("task") or "demo-task",
                 "goal": body.get("goal") or "",
                 "constraints": body.get("constraints") or [],
@@ -438,6 +488,7 @@ class Handler(BaseHTTPRequestHandler):
                 "vision_audit": bool(body.get("vision_audit", True)),
                 "overnight_autonomy": bool(body.get("overnight_autonomy", True)),
                 "target_branch": body.get("target_branch") or "main",
+                **harness_options(body),
             }
             TASK.parent.mkdir(parents=True, exist_ok=True)
             TASK.write_text(json.dumps(task, indent=2))
