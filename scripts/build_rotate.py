@@ -57,6 +57,7 @@ def cli(argv=None, log_path=None, out=None) -> int:
     parser = argparse.ArgumentParser(description="Build service rotation (ordered fallback)")
     parser.add_argument("--platform", required=True, choices=["ios", "android"])
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--run", action="store_true", help="start real builds; without it nothing is built")
     args = parser.parse_args(argv)
     out = out or _sys.stdout
     log = Path(log_path) if log_path else REPO / "runs" / "build-rotation.jsonl"
@@ -65,6 +66,9 @@ def cli(argv=None, log_path=None, out=None) -> int:
         print(" -> ".join(order), file=out)
         br.record_event(log, args.platform, "-", "stop", "dry run: nothing built")
         return 0
+    if not args.run:
+        print("refusing to build: pass --run to start real builds, or --dry-run to preview", file=out)
+        return 3
     return main(args.platform, run_service, log)
 
 

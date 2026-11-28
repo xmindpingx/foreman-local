@@ -24,5 +24,25 @@ class TestDryRun(unittest.TestCase):
             self.assertEqual(events, ["stop"])
 
 
+class TestRunFlag(unittest.TestCase):
+    def test_real_build_requires_run_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "build-rotation.jsonl"
+            out = io.StringIO()
+            with mock.patch.object(bra, "run_service", side_effect=AssertionError("must not build")):
+                rc = bra.cli(["--platform", "ios"], log_path=log, out=out)
+            self.assertEqual(rc, 3)
+            self.assertIn("--run", out.getvalue())
+            self.assertFalse(log.exists())
+
+    def test_run_flag_starts_the_rotation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "build-rotation.jsonl"
+            with mock.patch.object(bra, "run_service", return_value=(0, "ok")) as rs:
+                rc = bra.cli(["--platform", "ios", "--run"], log_path=log, out=io.StringIO())
+            self.assertEqual(rc, 0)
+            rs.assert_called_once_with("expo-eas", "ios")
+
+
 if __name__ == "__main__":
     unittest.main()
