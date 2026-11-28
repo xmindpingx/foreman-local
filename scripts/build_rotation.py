@@ -30,3 +30,21 @@ def next_service(platform: str, exhausted: set[str]) -> str | None:
         if service not in exhausted:
             return service
     return None
+
+
+def record_event(log_path, platform: str, service: str, event: str, reason: str) -> None:
+    """Append one JSON line. event is one of start, quota, done, stop. Errors propagate on purpose:
+    a switch that cannot be recorded must stop the run, not vanish."""
+    import json
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    rec = {
+        "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "platform": platform,
+        "service": service,
+        "event": event,
+        "reason": reason,
+    }
+    with Path(log_path).open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec) + "\n")

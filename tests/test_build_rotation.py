@@ -44,5 +44,30 @@ class TestClassifyFailure(unittest.TestCase):
         self.assertEqual(br.classify_failure(TEST_QUOTA, 1), "other")
 
 
+
+class TestRecordEvent(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.log = Path(self._tmp.name) / "build-rotation.jsonl"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_record_event_appends_one_line(self):
+        import json
+        br.record_event(self.log, "ios", "expo-eas", "start", "begin")
+        lines = self.log.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), 1)
+        rec = json.loads(lines[0])
+        self.assertEqual(rec["event"], "start")
+        self.assertEqual(rec["platform"], "ios")
+
+    def test_record_event_raises_on_missing_directory(self):
+        bad = Path(self._tmp.name) / "no-such-dir" / "build-rotation.jsonl"
+        with self.assertRaises(FileNotFoundError):
+            br.record_event(bad, "ios", "expo-eas", "start", "begin")
+
+
 if __name__ == "__main__":
     unittest.main()
