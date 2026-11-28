@@ -53,3 +53,8 @@ Read this before any gate try. These came from the run in runs/hello-world-20261
 ## Watchdog check (2026-11-27)
 - Checked the stop pattern against the real gate logs. Tail hits: G3 try1 "Could you please provide", G3 try2 "Would you like to proceed", G6 try1 "Would you like to proceed", G6 try2 "Would you like me to proceed". All four are real questions from the model, so the watchdog stopped correct tries.
 - The earlier hypothesis that the watchdog misfires on normal output is not supported. The fix is on the model side: no question ever.
+
+## G6 "No tests found" (run el-otro-lado-base-20261127-233928, 2026-11-28)
+- Symptom: `npx jest` prints "No tests found, exiting with code 1", with 0 test matches. The app has no test file, and the model made no file changes on tries 1 and 3.
+- Fix: create `__tests__/App.test.js` with a render test: `import App from "../App";`, render it with `render` from @testing-library/react-native, and expect the tree to be non-null. Use the jest-expo preset already in package.json. Install `@testing-library/react-native` and `react-test-renderer@19.2.0` (the same version as react 19.2.0). Use `npm install --save-dev` for these, not a hand-written version. Then run `npx jest`.
+- Avoid: writing the test as one line with literal backslash-n text (see the fifth failure above), importing a path that does not exist, and creating a jest.config file.
