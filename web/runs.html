@@ -30,6 +30,7 @@
 <body>
 <h1>ForeManLocal runs</h1>
 <div id="status">Loading...</div>
+<div id="health">Checking health...</div>
 <div id="empty" hidden>No runs yet.</div>
 <div id="runs"></div>
 <script>
@@ -217,6 +218,22 @@ async function refresh() {
 
 refresh();
 setInterval(refresh, REFRESH_MS);
+
+async function refreshHealth() {
+  const el = document.getElementById("health");
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    const bad = (data.checks || []).filter((c) => c.status !== "ok");
+    el.textContent = "Health: " + data.overall + (bad.length ? " (" + bad.map((c) => c.name + " " + c.status).join(", ") + ")" : "");
+    el.title = bad.map((c) => c.name + ": " + (c.detail || "")).join("\n");
+  } catch (e) {
+    el.textContent = "Health check failed: " + e.message;
+  }
+}
+refreshHealth();
+setInterval(refreshHealth, 60000);
 </script>
 </body>
 </html>

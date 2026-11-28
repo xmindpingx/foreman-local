@@ -3,6 +3,7 @@
 import hmac
 import json
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -183,6 +184,14 @@ def _token_ok(given):
     return hmac.compare_digest(given.encode("utf-8"), console_token().encode("utf-8"))
 
 
+def api_health():
+    """Runs scripts/health.py (read-only) and returns its JSON. Raises if it fails, so the caller answers 500."""
+    out = subprocess.run([sys.executable, str(PROJECT / "scripts" / "health.py")], capture_output=True, text=True, timeout=60)
+    if out.returncode != 0 or not out.stdout.strip():
+        raise RuntimeError("health.py failed: " + (out.stderr.strip() or "no output")[:300])
+    return json.loads(out.stdout)
+
+
 def handle_reply(run_name, text, token=None):
     if not _token_ok(token):
         return 403, {"error": "forbidden"}
@@ -255,6 +264,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, (WEB / "runs.html").read_text().replace("__CONSOLE_TOKEN__", console_token()), "text/html")
         elif url.path == "/api/runs":
             self._send(200, json.dumps(api_runs()))
+        elif url.path == "/api/health":
+            try:
+                self._send(200, json.dumps(api_health()))
+            except Exception as exc:
+                self._send(500, json.dumps({"error": str(exc)}))
         elif url.path == "/api/events":
             code, body = api_events(_first(qs, "run"))
             self._send(code, json.dumps(body))

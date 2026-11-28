@@ -95,7 +95,30 @@ _PLUGIN_ENTRIES = [
 ]
 
 
+CONTEXT7_KEY_FILE = Path(os.path.expanduser("~/.config/foremanlocal/context7key.txt"))
+
+
+def _context7_mcp():
+    """Remote Context7 MCP server, authenticated with the API key kept outside the repo.
+
+    The key is read at build time and written only into the generated .opencode/opencode.json (gitignored,
+    mode 0600). It is never written to the committed opencode.json or to config/.
+    """
+    try:
+        key = CONTEXT7_KEY_FILE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        raise RuntimeError(f"Context7 is on but the key file is missing: {CONTEXT7_KEY_FILE}")
+    if not key or any(ch.isspace() for ch in key):
+        raise RuntimeError(f"Context7 key file is empty or has whitespace: {CONTEXT7_KEY_FILE}")
+    return {"mcp": {"servers": {"context7": {"type": "remote", "url": "https://mcp.context7.com/mcp",
+                                             "headers": {"Authorization": f"Bearer {key}"}}}}}
+
+
 REGISTRY = [
+    {"id": "context7_mcp", "label": "Connect Context7 docs (API key)",
+     "description": "Adds the remote Context7 MCP server with the API key from ~/.config/foremanlocal/context7key.txt. "
+                    "Docs queries leave the machine.",
+     "type": "checkbox", "required": False, "default": False, "patch": _context7_mcp},
     {"id": "lock_providers_to_ollama", "label": "Lock providers to Ollama",
      "description": "Only the ollama provider may be used. Every other provider is denied.",
      "type": "checkbox", "required": True, "patch": _ollama_only},
@@ -183,7 +206,7 @@ def _atomic_write(path, data, mode):
 def write_generated(values):
     text = json.dumps(build(values), indent=2) + "\n"
     json.loads(text)  # refuse to write invalid JSON
-    _atomic_write(OUT, text, 0o644)
+    _atomic_write(OUT, text, 0o600)  # may hold the Context7 key: owner-only
     return text
 
 
