@@ -34,3 +34,16 @@ These are candidates only. QUOTA_PATTERNS stays empty until a message is seen in
 - Expo EAS: no documented free-plan out-of-quota message was found. Expo usage-based billing covers paid plans. Found instead: "EAS Build for free tier is temporarily disabled for iOS, please try again later." (forum reports). This is a capacity notice, not a quota, so it should not switch service by default. Decision needed: keep it out of the list, or treat it as a separate service-unavailable signal.
 - Expo EAS queue: "You have reached the concurrency limit. Build is waiting to enter the queue." (forum report). Queue delay: not measured here.
 - Codemagic build trigger (documented, not run): POST https://api.codemagic.io/builds with header x-auth-token and a JSON body naming appId and workflowId. Docs say the Builds API is a preview and may change. codemagic-cli-tools does not start builds.
+
+## Status 2026-11-28 (overnight check, no builds started)
+
+- Plan Tasks 2 to 5 are in the repo (scripts/build_rotation.py, scripts/build_rotate.py and their tests). This session ran `python3 -m unittest discover -s tests -p 'test_build_rot*'`: 17 tests, all OK.
+- Open, not verified, and NOT attempted (each needs a quota-consuming build, a trigger, or an exhausted account, which this run may not spend):
+  1. EAS out-of-quota message: unverified.
+  2. Codemagic out-of-quota message: unverified.
+  3. GitHub Actions out-of-quota message: unverified.
+  4. EAS queue delay: not measured.
+  5. Codemagic build trigger: unverified (the documented endpoint is still untested).
+- Decision needed: how to classify "EAS Build for free tier is temporarily disabled for iOS" (capacity notice vs quota). Until decided, QUOTA_PATTERNS stays empty and the runner stops on every failure.
+- Task 6 (Fastfile, ios_upload): not built. The iOS signing choice above is recorded as EAS-only, which supersedes the lane. Confirm this before anything else is done under Task 6.
+- Not changed by this session: no builds, no EAS, Codemagic or GitHub Actions triggers, no pushes, no edits to runs/ or data/task.json.
