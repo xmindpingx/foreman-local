@@ -18,7 +18,9 @@ RUN_SH = (ROOT / "scripts" / "run.sh").read_text(encoding="utf-8")
 
 class AddonListTest(unittest.TestCase):
     def test_the_four_add_ons_are_known(self):
-        self.assertEqual(addons.ADDON_KEYS, ("dark_mode", "about_page", "contact_links", "image_gallery"))
+        self.assertEqual(addons.ADDON_KEYS, ("dark_mode", "about_page", "contact_links", "image_gallery",
+                                             "notifications", "calendar", "background_tasks",
+                                             "sqlite_search", "sqlite_backup", "drizzle_orm"))
 
     def test_no_selection_is_empty(self):
         self.assertEqual(addons.normalize_addons(None), [])
@@ -51,7 +53,7 @@ class BriefTest(unittest.TestCase):
         brief = addons.addon_brief(["dark_mode", "contact_links"]).lower()
         self.assertIn("dark mode", brief)
         self.assertIn("contact links", brief)
-        self.assertIn("no login, no database and no backend", brief)
+        self.assertIn("no login and no backend", brief)
         self.assertNotIn("about page", brief)
 
     def test_brief_has_no_double_quotes_so_it_can_sit_in_the_plan_message(self):

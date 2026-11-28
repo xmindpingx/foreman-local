@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
-"""Optional features the wizard can add to the hello-world app. Each one must work with no login, no database and no backend.
+"""Optional features the wizard can add to the hello-world app. Each one must work with no login and no backend. Features that store data keep it in a SQLite file on the device.
 
   addons.py --brief <task.json>   print the sentence the planner reads (empty when no add-on is chosen)
 """
 import json
 import sys
 
-ADDON_KEYS = ("dark_mode", "about_page", "contact_links", "image_gallery")
-SHORT = {"dark_mode": "dark", "about_page": "about", "contact_links": "contact", "image_gallery": "gallery"}
+ADDON_KEYS = ("dark_mode", "about_page", "contact_links", "image_gallery",
+              "notifications", "calendar", "background_tasks",
+              "sqlite_search", "sqlite_backup", "drizzle_orm")
+SHORT = {"dark_mode": "dark", "about_page": "about", "contact_links": "contact", "image_gallery": "gallery",
+         "notifications": "notify", "calendar": "cal", "background_tasks": "bg",
+         "sqlite_search": "search", "sqlite_backup": "backup", "drizzle_orm": "drizzle"}
 BRIEF = {
     "dark_mode": "Dark mode: the app follows the phone's light or dark setting.",
     "about_page": "About page: a second screen that shows the business name and a short description.",
     "contact_links": "Contact links: tappable links for phone, map and website. Use only details given in the task; do not invent a phone number or address.",
     "image_gallery": "Image gallery: a screen with a grid of images in the assets folder, marked as placeholders.",
+    "notifications": "Local notifications: a scheduled reminder with expo-notifications, set on the device with no server. Native iOS and Android only; guard these calls so the web build still runs.",
+    "calendar": "Calendar: read and write events in the phone's own calendar with expo-calendar, asking for permission first. Native iOS and Android only; guard these calls so the web build still runs.",
+    "background_tasks": "Background tasks: a daily background check with expo-task-manager and expo-background-task that reschedules recurring reminders. Native only; these do not run on web and need a development build, not Expo Go on Android.",
+    "sqlite_search": "Full-text search: search the to-do records through an SQLite FTS5 table in expo-sqlite. Works on native; the prebuilt web build has no FTS, so guard it on web.",
+    "sqlite_backup": "Backup and restore: save the on-device SQLite database to a file with expo-sqlite and share it with expo-sharing, and restore from a file picked with expo-document-picker.",
+    "drizzle_orm": "Typed database layer: drizzle-orm over expo-sqlite with a schema and versioned migrations run on app start. Versions for this setup are not verified yet.",
 }
 
 
@@ -40,7 +50,7 @@ def addon_brief(chosen) -> str:
     keys = normalize_addons(chosen)
     if not keys:
         return ""
-    return "Add these features to the app, all with no login, no database and no backend: " + " ".join(BRIEF[k] for k in keys)
+    return "Add these features to the app, all with no login and no backend. Data stays on the device: " + " ".join(BRIEF[k] for k in keys)
 
 
 def main(argv=None) -> int:
