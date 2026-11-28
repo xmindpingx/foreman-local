@@ -351,12 +351,51 @@ for f in sorted(glob.glob(os.path.join(run, "server", "test", "*.sh"))):
 PY
     return 0
   }
+  OFFTRACK_PAT='would you like|could you (please )?provide|what would you like|if not, what|\.secrets|vercel_token|access token|credential'  # any off-track sign, checked after each try
+  OFFTRACK_KILL_PAT='would you like|could you (please )?provide|what would you like|if not, what|do you want me to'  # only questions stop a try early; credential words appear in valid test output
+  OFFTRACK_SECS="${OFFTRACK_SECS:-5}"
+  run_try() {  # $1 = prompt, $2 = log file. One opencode try. A question phrase that stays in the newest output for OFFTRACK_SECS seconds stops the try (WATCH_KILLED=1).
+    local pid now started=0
+    WATCH_KILLED=0
+    ( cd "$RUN_DIR" && exec timeout 900 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$1" < /dev/null ) > "$2" 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+      sleep 1
+      if [ -n "$(tail -c 2000 "$2" 2>/dev/null | grep -iE "$OFFTRACK_KILL_PAT" || true)" ]; then
+        now="$(date +%s)"
+        if [ "$started" -eq 0 ]; then started="$now"; fi
+        if [ $((now - started)) -ge "$OFFTRACK_SECS" ]; then
+          kill -TERM "$pid" 2>/dev/null || true
+          sleep 2
+          kill -KILL "$pid" 2>/dev/null || true
+          WATCH_KILLED=1
+          break
+        fi
+      else
+        started=0
+      fi
+    done
+    wait "$pid" 2>/dev/null || true
+  }
+  gate_issue() {  # $1 gate, $2 reason, $3 log file. Appends an open issue to the bug tracker so the run can move on
+    mkdir -p "$ROOT/runs"
+    python3 - "$ROOT/runs/bug-tracker.jsonl" "$RUN_DIR" "$1" "$2" "$3" <<'PY' || true
+import json, sys, time
+tracker, run, gate, reason, log = sys.argv[1:6]
+rec = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "run": run, "gate": gate, "status": "open", "reason": reason, "log": log}
+with open(tracker, "a", encoding="utf-8") as f:
+    f.write(json.dumps(rec) + "\n")
+PY
+    echo "  [$1] ISSUE logged to bug-tracker.jsonl, moving on: $2"
+    python3 "$ROOT/scripts/notify.py" event "$RUN_DIR" issue warn "$1: $2 (moved on, open bug)" >/dev/null 2>&1 || true
+  }
   for round in 1 2; do
     echo "round $round"
     while IFS=$'\t' read -r GNAME GCMD; do
       if run_gate "$GCMD"; then echo "  [$GNAME] already passes"; continue; fi
       COUNTED=0
       OFFTRACK=0
+      OFF_STRIKES=0
       for try in 1 2 3 4 5; do
         [ "$COUNTED" -ge 3 ] && break
         FILES="$(cd "$RUN_DIR" && find . -maxdepth 2 -type f -not -path './data*' -not -path './node_modules*' -not -path './.opencode*' -not -name '*.log' -not -name 'gate.out' | sort | head -40)"
@@ -377,7 +416,10 @@ $FILES
 $PREV
 Before editing, load the skills expo-app-build-repair and expo-gap-fillers with the skill tool and follow them. Read data/task.json and data/plan.md for the spec. Make only this gate pass: create or edit the files it needs, then run the command yourself and fix errors until it exits 0. Do not break gates that already pass. For the server gates (G1_install_server, G7_server_tests, G8_e2e) first read /home/dad/projects/ForeManLocal/skills/foreman-express-server/SKILL.md with the read tool and follow it exactly (it is also installed as the skill foreman-express-server); for app test problems the skill file /home/dad/.agents/skills/react-native-testing/SKILL.md explains @testing-library/react-native. Fixed requirements for this app: the current Expo version is $EXPO_VER, use exactly that for expo (never an older one from memory); package.json must be valid JSON with real newlines (no backslash-n text) and its dependencies must include expo, react and react-native (versions from npm view, plus whatever the app imports), and the run must stay installable with npm ci; app.json must have expo.platforms set to [\"ios\",\"android\",\"web\"]; for web export also react-dom and react-native-web (install with npx expo install so versions match, then refresh package-lock.json); LAYOUT: the Expo app lives at the run folder root (root package.json, app.json, App.js, __tests__, jest config) and the root package.json must set "main" to "node_modules/expo/AppEntry.js" and have an App.js at the root exporting the App component; the server/ folder holds only the Express server, its own package.json (express, sqlite and similar) and server/test, and never Expo or React packages; app tests live in __tests__ or *.test.js files and run with npx jest (add jest and jest-expo as devDependencies and set the jest preset to jest-expo in package.json; do not create a babel config or .babelrc (expo supplies it); never add babel-preset-expo to package.json (expo already provides it); every package a test imports, such as @testing-library/react-native or react-test-renderer, must first be installed with npm install --save-dev <name>); the server needs server/test/*.test.js tests for node --test (written with require of node:test and node:assert, not mocha, chai or jest, and every other package a test needs installed in server/ first) and an executable server/test/e2e.sh written with the file Write tool (never with echo or a heredoc typed into a shell command) that: sets PORT=3199, runs PORT=3199 node server/index.js in the background (the server must listen on process.env.PORT when run directly), waits up to 20 seconds with curl -sf http://127.0.0.1:3199/health, POSTs JSON to /register and then /login with curl -sf -H 'Content-Type: application/json' -d '{"username":"u1","password":"p1"}', treats a non-zero curl exit as failure, does not use jq, kills the server on exit with trap, and exits 0 on success. After writing it, run chmod +x server/test/e2e.sh and bash server/test/e2e.sh yourself. Never scaffold the app into a subfolder (no create-expo-app or expo init with a folder name): every Expo app file goes directly in this folder root. If a subfolder such as expo-baseline/ already holds the app, move its contents up into this folder (replacing the placeholder package.json), delete that subfolder, then run npm install. Never append to a JSON file with echo or >>; rewrite the whole file so it stays valid JSON. Never type a package version from memory: add packages with npx expo install <name> (for Expo-related packages, including jest-expo) or npm install <name>, which pick versions that exist; a version that does not exist makes npm ci fail. Never pin react or react-native by hand: after installing expo, run npx expo install --fix in the run folder so react, react-native and every Expo package get the versions that match this SDK (an old react-native makes the iOS and Android bundles fail with Unable to resolve react-native/Libraries paths). After any dependency change, rerun npm install so package-lock.json matches, and finish by running npm ci in the run folder to confirm it still exits 0. If the error says a file or folder does not exist, create it first (mkdir -p, then write its files); running npm install somewhere else does not fix it. You are only done when you have run the exact gate command above, from this folder, and it exited 0. BACKEND: server/index.js must be a real Express app that listens on process.env.PORT or 3000 when run directly (node server/index.js) and exports the app with module.exports = { app } (call app.listen only when require.main === module) so tests can use it; unit tests in server/test must do const { app } = require('../index.js'), start it with const server = app.listen(0), read the port from server.address().port, call /health, /register and /login with fetch against that port, and close the server in an after() hook; a test must never fetch a hard-coded port such as 3000 and never assume a server is already running; the root package.json start script is expo start, which never exits, so server/test/e2e.sh must start the backend with node server/index.js in the background (save its PID), wait by polling with curl until it answers (max 20 seconds), run its curl checks with a JSON content type header, and stop the backend by that PID in a trap; never run npm run start or expo start there, never use pkill. Run every command in the foreground and wait for it to exit; never start a command in the background and wait for it (a background job leaves this run stuck until it times out), and test a server only through a script that starts it, checks it and stops it before exiting. The server (server/index.js) must be plain Node using express and better-sqlite3 or sqlite3: every package it imports or requires must be listed in server/package.json dependencies and installed with npm install inside server/ so that npm ci still works; it must read PORT from the environment (default 3000), answer GET /health with status 200 and JSON {\"status\":\"ok\"}, and implement POST /register and POST /login that store users in SQLite with hashed passwords and return real JSON (never placeholder text). Server tests (G7) are plain Node files named server/test/<name>.test.js using only the built-in runner: const test = require('node:test'); const assert = require('node:assert'); test('name', async () => { assert.strictEqual(1, 1); }); - the test callback's argument has no ok or plan method, and jest is not available there. Do not ask questions. Never run npm config commands or edit any file outside this run folder. Do not write a summary or a Next Actions list; stop when the command exits 0."
         if [ "$OFFTRACK" = 1 ]; then
-          GMSG="Your last reply went off track (it talked about credentials, tokens or questions). Do not mention tokens, secrets, other projects or questions. Your only task is this gate's command. Write the files, run the command, stop only when it exits 0.
+          HINT=""
+          if [ -f "$ROOT/scripts/gate_hint.py" ]; then HINT="$(python3 "$ROOT/scripts/gate_hint.py" "$RUN_DIR" "$GNAME" 2>/dev/null || true)"; fi
+          GMSG="RESET: your last try went off track (it talked about credentials, tokens or questions). Discard that attempt. Do not mention tokens, secrets, other projects or questions. Your only task is this gate's command. Write the files, run the command, stop only when it exits 0.
+$HINT
 
 $GMSG"
         fi
@@ -391,10 +433,10 @@ RULES: nobody can answer questions, so never ask the user anything; act and run 
 RECIPE (follow it exactly, writing every file with the Write tool):
 $(cat "$ROOT/skills/foreman-express-server/SKILL.md")" ;;
         esac
-        (cd "$RUN_DIR" && timeout 900 opencode run --auto --archived --agent "$BUILD_AGENT" --title "$TASK-$GNAME" "$GMSG" < /dev/null) \
-          > "$RUN_DIR/gate-$GNAME-try$try.log" 2>&1 || true
+        run_try "$GMSG" "$RUN_DIR/gate-$GNAME-try$try.log"
         AFTER="$(gate_snapshot)"
-        if grep -qiE 'would you like|could you (please )?provide|what would you like|if not, what|\.secrets|vercel_token|access token|credential' "$RUN_DIR/gate-$GNAME-try$try.log"; then
+        if [ "$WATCH_KILLED" = 1 ]; then OFFTRACK=1; echo "  [$GNAME] watchdog stopped try $try: off-track for ${OFFTRACK_SECS}s"; fi
+        if grep -qiE "$OFFTRACK_PAT" "$RUN_DIR/gate-$GNAME-try$try.log"; then
           OFFTRACK=1
           echo "  [$GNAME] off-track reply, not counted"
         fi
@@ -403,6 +445,12 @@ $(cat "$ROOT/skills/foreman-express-server/SKILL.md")" ;;
         if [ "$OFFTRACK" = 0 ]; then
           COUNTED=$((COUNTED+1))
           if [ "$AFTER" = "$BEFORE" ]; then echo "  [$GNAME] no files changed"; fi
+        else
+          OFF_STRIKES=$((OFF_STRIKES+1))
+          if [ "$OFF_STRIKES" -ge 2 ]; then
+            gate_issue "$GNAME" "off track twice; the reset try did not recover" "$RUN_DIR/gate-$GNAME-try$try.log"
+            break
+          fi
         fi
         if [ "$COUNTED" = 3 ] && [ "${HARNESS_FALLBACK:-1}" = 1 ]; then  # HARNESS_FALLBACK=0 turns the scaffolding off to measure the model alone. The agent could not do it in 3 tries: harness scaffolding for the server gates only
           case "$GNAME" in G7_*|G8_*)

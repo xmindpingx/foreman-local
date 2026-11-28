@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForeManLocal runs</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #fafafa; color: #222; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.5rem; }
+  #status { color: #666; font-size: 0.9rem; margin-bottom: 1rem; }
+  #empty { color: #666; }
+  .run { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
+  .run h2 { font-size: 1.05rem; margin: 0 0 0.25rem; font-family: monospace; }
+  .meta { color: #666; font-size: 0.85rem; margin-bottom: 0.5rem; }
+  .pending { font-weight: 600; color: #222; }
+  .events { list-style: none; padding: 0; margin: 0.5rem 0; font-family: monospace; font-size: 0.85rem; }
+  .events li { padding: 0.2rem 0.4rem; border-left: 4px solid #999; margin-bottom: 0.25rem; background: #f4f4f4; }
+  .events li.error { border-color: #c62828; color: #b71c1c; }
+  .events li.warn { border-color: #f9a825; color: #8a5a00; }
+  .events li.done { border-color: #2e7d32; color: #1b5e20; }
+  .ts { color: #888; margin-right: 0.5rem; }
+  .suggest { margin: 0.25rem 0 0.5rem; }
+  .sugg-label { font-size: 0.85rem; color: #555; }
+  .suggest button { margin: 0.25rem 0.35rem 0 0; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 3rem; font: inherit; margin-top: 0.25rem; }
+  .row { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
+  .stop { background: #c62828; color: #fff; border: none; padding: 0.35rem 0.7rem; border-radius: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>ForeManLocal runs</h1>
+<div id="status">Loading...</div>
+<div id="empty" hidden>No runs yet.</div>
+<div id="runs"></div>
+<script>
+const REFRESH_MS = 15000;
+const LEVELS = ["error", "warn", "done"];
+const cards = new Map();
+const statusEl = document.getElementById("status");
+const runsEl = document.getElementById("runs");
+const emptyEl = document.getElementById("empty");
+
+function setStatus(msg) {
+  statusEl.textContent = msg;
+}
+
+async function post(path, payload) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* non-JSON reply */ }
+  if (!res.ok || data.ok !== true) {
+    throw new Error(data.error || ("HTTP " + res.status));
+  }
+  return data;
+}
+
+async function sendReply(name, text) {
+  if (!text || !text.trim()) {
+    setStatus("Reply is empty.");
+    return false;
+  }
+  await post("/api/reply", { run: name, text: text });
+  setStatus("Reply queued for " + name + ".");
+  return true;
+}
+
+async function stopRun(name) {
+  if (!confirm("Stop run " + name + "?")) return false;
+  await post("/api/stop", { run: name });
+  setStatus("Stop requested for " + name + ".");
+  return true;
+}
+
+async function runSuggestion(name, s) {
+  try {
+    if (s.text == null) {
+      await stopRun(name);
+    } else {
+      await sendReply(name, s.text);
+    }
+    refresh();
+  } catch (e) {
+    setStatus("Failed: " + e.message);
+  }
+}
+
+function getCard(name) {
+  if (cards.has(name)) return cards.get(name);
+
+  const el = document.createElement("div");
+  el.className = "run";
+
+  const title = document.createElement("h2");
+  title.textContent = name;
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+
+  const events = document.createElement("ul");
+  events.className = "events";
+
+  const suggest = document.createElement("div");
+  suggest.className = "suggest";
+
+  const textarea = document.createElement("textarea");
+  textarea.placeholder = "Reply to this run (sent to its inbox)";
+
+  const row = document.createElement("div");
+  row.className = "row";
+
+  const sendBtn = document.createElement("button");
+  sendBtn.textContent = "Send reply";
+  sendBtn.addEventListener("click", async () => {
+    try {
+      if (await sendReply(name, textarea.value)) {
+        textarea.value = "";
+        refresh();
+      }
+    } catch (e) {
+      setStatus("Failed: " + e.message);
+    }
+  });
+
+  const stopBtn = document.createElement("button");
+  stopBtn.textContent = "Stop run";
+  stopBtn.className = "stop";
+  stopBtn.addEventListener("click", async () => {
+    try {
+      await stopRun(name);
+      refresh();
+    } catch (e) {
+      setStatus("Failed: " + e.message);
+    }
+  });
+
+  row.append(sendBtn, stopBtn);
+  el.append(title, meta, events, suggest, textarea, row);
+  runsEl.appendChild(el);
+
+  const card = { el, meta, events, suggest, name };
+  cards.set(name, card);
+  return card;
+}
+
+function renderRun(run) {
+  const card = getCard(run.name);
+
+  card.meta.replaceChildren();
+  const when = document.createTextNode("Last change " + run.mtime + " - ");
+  const pending = document.createElement("span");
+  pending.className = "pending";
+  pending.textContent = "pending inbox: " + run.pending;
+  card.meta.append(when, pending);
+
+  const events = Array.isArray(run.events) ? run.events : [];
+  card.events.replaceChildren();
+  if (events.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "No events yet.";
+    card.events.appendChild(li);
+  }
+  events.forEach(ev => {
+    const li = document.createElement("li");
+    if (LEVELS.includes(ev.level)) li.className = ev.level;
+    const ts = document.createElement("span");
+    ts.className = "ts";
+    ts.textContent = ev.ts || "";
+    li.append(ts, document.createTextNode((ev.kind || "") + ": " + (ev.message || "")));
+    card.events.appendChild(li);
+  });
+
+  // Suggestions come from the newest event of this run that carries any.
+  const latest = [...events].reverse().find(ev => Array.isArray(ev.suggestions) && ev.suggestions.length);
+  card.suggest.replaceChildren();
+  if (latest) {
+    const label = document.createElement("div");
+    label.className = "sugg-label";
+    label.textContent = "Suggested for " + (latest.kind || "event") + ":";
+    card.suggest.appendChild(label);
+    latest.suggestions.forEach(s => {
+      const btn = document.createElement("button");
+      btn.textContent = s.label || "Action";
+      btn.addEventListener("click", () => runSuggestion(run.name, s));
+      card.suggest.appendChild(btn);
+    });
+  }
+}
+
+async function refresh() {
+  try {
+    const res = await fetch("/api/runs", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const runs = await res.json();
+    const names = new Set();
+    runs.forEach(run => {
+      names.add(run.name);
+      renderRun(run);
+    });
+    for (const [name, card] of cards) {
+      if (!names.has(name)) {
+        card.el.remove();
+        cards.delete(name);
+      }
+    }
+    emptyEl.hidden = runs.length > 0;
+    setStatus("Updated " + new Date().toLocaleTimeString() + " - " + runs.length + " run(s).");
+  } catch (e) {
+    setStatus("Could not load runs: " + e.message);
+  }
+}
+
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>

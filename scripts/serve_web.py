@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
 """ForeRunLocal Console web server: serves the wizard UI and /api/state."""
+import hmac
 import json
+import re
+import sys
 import time
+import urllib.parse
 import urllib.request
+from collections import deque
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+# notify.py sits beside this file; put this directory on the path so the import works however the server starts.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from notify import console_token  # noqa: E402
 
 WEB = Path("/home/dad/projects/ForeManLocal/web")
 PROJECT = Path("/home/dad/projects/ForeManLocal")
@@ -12,6 +22,7 @@ TASK = PROJECT / "data" / "task.json"
 VERDICTS = PROJECT / "data" / "jury_verdicts.jsonl"
 
 OLLAMA = "http://127.0.0.1:11434"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def ollama_get(path: str):
@@ -90,6 +101,136 @@ def phase_of(task, verdict):
     return {"name": "Idle", "idx": 0, "sub": "No task"}
 
 
+RUN_NAME_RE = re.compile(r"^expo-baseline-[0-9]{8}-[0-9]{4,6}$")
+MAX_REPLY_CHARS = 2000
+
+
+def run_dir_for(name):
+    """ROOT/runs/<name> for a valid, existing expo-baseline run name; None otherwise (blocks path traversal)."""
+    if not isinstance(name, str) or not RUN_NAME_RE.fullmatch(name):
+        return None
+    runs = (ROOT / "runs").resolve()
+    run = runs / name
+    if not run.is_dir() or run.resolve().parent != runs:
+        return None
+    return run
+
+
+def read_events(run, limit):
+    """Last `limit` parsed events from events.jsonl. A missing file or a bad line is skipped."""
+    path = run / "events.jsonl"
+    if not path.is_file():
+        return []
+    tail = deque(maxlen=limit)
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.strip():
+                tail.append(line)
+    events = []
+    for line in tail:
+        try:
+            events.append(json.loads(line))
+        except ValueError:
+            continue
+    return events
+
+
+def pending_count(run):
+    """Files directly in inbox/. The inbox/done/ folder is a directory, so it is not counted."""
+    inbox = run / "inbox"
+    if not inbox.is_dir():
+        return 0
+    return sum(1 for p in inbox.iterdir() if p.is_file())
+
+
+def api_runs(limit=20):
+    base = ROOT / "runs"
+    if not base.is_dir():
+        return []
+    found = []
+    for d in base.iterdir():
+        run = run_dir_for(d.name)
+        if run is None:
+            continue
+        mtime = run.stat().st_mtime
+        events_file = run / "events.jsonl"
+        if events_file.is_file():
+            mtime = max(mtime, events_file.stat().st_mtime)
+        found.append((mtime, run))
+    found.sort(key=lambda item: item[0], reverse=True)
+    return [
+        {
+            "name": run.name,
+            "mtime": datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds"),
+            "pending": pending_count(run),
+            "events": read_events(run, 5),
+        }
+        for mtime, run in found[:limit]
+    ]
+
+
+def api_events(run_name):
+    run = run_dir_for(run_name)
+    if run is None:
+        return 404, {"error": "unknown run"}
+    return 200, {"events": read_events(run, 200)}
+
+
+def _token_ok(given):
+    """True only when `given` equals the console token (constant-time compare). A missing value never matches."""
+    if not isinstance(given, str) or not given:
+        return False
+    return hmac.compare_digest(given.encode("utf-8"), console_token().encode("utf-8"))
+
+
+def handle_reply(run_name, text, token=None):
+    if not _token_ok(token):
+        return 403, {"error": "forbidden"}
+    run = run_dir_for(run_name)
+    if run is None:
+        return 404, {"error": "unknown run"}
+    if not isinstance(text, str) or not text.strip():
+        return 400, {"error": "text is required"}
+    if len(text) > MAX_REPLY_CHARS:
+        return 400, {"error": f"text is longer than {MAX_REPLY_CHARS} characters"}
+    inbox = run / "inbox"
+    inbox.mkdir(exist_ok=True)
+    while True:
+        path = inbox / f"{time.time_ns()}.txt"
+        try:
+            with path.open("x", encoding="utf-8") as fh:
+                fh.write(text)
+            break
+        except FileExistsError:
+            continue
+    return 200, {"ok": True}
+
+
+def handle_stop(run_name, token=None):
+    if not _token_ok(token):
+        return 403, {"error": "forbidden"}
+    run = run_dir_for(run_name)
+    if run is None:
+        return 404, {"error": "unknown run"}
+    inbox = run / "inbox"
+    inbox.mkdir(exist_ok=True)
+    (inbox / "stop").touch()
+    return 200, {"ok": True}
+
+
+_TOKEN_IN_QUERY = re.compile(r"([?&]k=)[^&\s\"]*")
+
+
+def _redact_token(text):
+    """Hide the k= token in a request line before it is logged."""
+    return _TOKEN_IN_QUERY.sub(r"\1***", text)
+
+
+def _first(qs, key):
+    values = qs.get(key)
+    return values[0] if values else None
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
         data = body.encode() if isinstance(body, str) else body
@@ -100,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        qs = urllib.parse.parse_qs(url.query)
         if self.path == "/" or self.path == "/index.html":
             self._send(200, (WEB / "index.html").read_text(), "text/html")
         elif self.path == "/style.css":
@@ -108,6 +251,19 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, (WEB / "app.js").read_text(), "application/javascript")
         elif self.path == "/api/state":
             self._send(200, json.dumps(api_state()))
+        elif url.path == "/runs":
+            self._send(200, (WEB / "runs.html").read_text(), "text/html")
+        elif url.path == "/api/runs":
+            self._send(200, json.dumps(api_runs()))
+        elif url.path == "/api/events":
+            code, body = api_events(_first(qs, "run"))
+            self._send(code, json.dumps(body))
+        elif url.path == "/api/reply":
+            code, body = handle_reply(_first(qs, "run"), _first(qs, "text"), _first(qs, "k"))
+            self._send(code, json.dumps(body))
+        elif url.path == "/api/stop":
+            code, body = handle_stop(_first(qs, "run"), _first(qs, "k"))
+            self._send(code, json.dumps(body))
         else:
             self._send(404, json.dumps({"error": "not found"}))
 
@@ -133,10 +289,31 @@ class Handler(BaseHTTPRequestHandler):
             TASK.parent.mkdir(parents=True, exist_ok=True)
             TASK.write_text(json.dumps(task, indent=2))
             return self._send(200, json.dumps({"ok": True, "task": task}))
+        url = urllib.parse.urlsplit(self.path)
+        if url.path in ("/api/reply", "/api/stop"):
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 64 * 1024:
+                return self._send(413, json.dumps({"error": "body too large"}))
+            raw = self.rfile.read(n) if n else b""
+            try:
+                body = json.loads(raw) if raw else {}
+            except ValueError:
+                return self._send(400, json.dumps({"error": "body must be JSON"}))
+            if not isinstance(body, dict):
+                return self._send(400, json.dumps({"error": "body must be a JSON object"}))
+            qs = urllib.parse.parse_qs(url.query)
+            run = body.get("run") or _first(qs, "run")
+            token = body["k"] if "k" in body else _first(qs, "k")
+            if url.path == "/api/stop":
+                code, out = handle_stop(run, token)
+            else:
+                text = body["text"] if "text" in body else _first(qs, "text")
+                code, out = handle_reply(run, text, token)
+            return self._send(code, json.dumps(out))
         return self._send(404, json.dumps({"error": "not found"}))
 
     def log_message(self, fmt, *args):
-        print(f"{self.address_string()} - {fmt % args}", flush=True)
+        print(f"{self.address_string()} - {_redact_token(fmt % args)}", flush=True)
 
 
 def main():
