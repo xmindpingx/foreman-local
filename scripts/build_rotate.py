@@ -47,3 +47,27 @@ def main(platform: str, runner, log_path, patterns=None) -> int:
             continue
         br.record_event(log_path, platform, service, "stop", _first_line(output) or f"exit {code}")
         return 1
+
+
+def cli(argv=None, log_path=None, out=None) -> int:
+    """Command line: --platform {ios,android} [--dry-run]. Dry run prints the order and builds nothing."""
+    import argparse
+    import sys as _sys
+
+    parser = argparse.ArgumentParser(description="Build service rotation (ordered fallback)")
+    parser.add_argument("--platform", required=True, choices=["ios", "android"])
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    out = out or _sys.stdout
+    log = Path(log_path) if log_path else REPO / "runs" / "build-rotation.jsonl"
+    order = br.ORDER[args.platform]
+    if args.dry_run:
+        print(" -> ".join(order), file=out)
+        br.record_event(log, args.platform, order[0], "start", "dry run")
+        br.record_event(log, args.platform, "-", "stop", "dry run")
+        return 0
+    return main(args.platform, run_service, log)
+
+
+if __name__ == "__main__":
+    sys.exit(cli())
