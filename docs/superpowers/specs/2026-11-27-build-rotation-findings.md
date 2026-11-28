@@ -27,3 +27,10 @@ Consequence (ruling in the ledger): QUOTA_PATTERNS starts empty. Until verbatim 
 - app-store-connect subcommands confirmed: apps, builds, certificates, profiles, fetch-signing-files, publish, review-submissions and others. Its publish action needs macOS (xcrun altool).
 - NOT confirmed: a command that triggers a Codemagic build. This package does not trigger builds. Build trigger stays unverified.
 - Out-of-quota message for Codemagic: still NOT verified (needs an exhausted account).
+
+## Documented signals (2026-11-27, from public docs and forum reports; NOT observed on this machine)
+These are candidates only. QUOTA_PATTERNS stays empty until a message is seen in a real run.
+- GitHub Actions, spending or quota block: "The job was not started because recent account payments have failed or your spending limit needs to be increased." Source: community reports quoting this text (github.com/orgs/community/discussions/166876, tahoe-lafs trac #4182). GitHub docs (docs.github.com/en/actions/reference/limits) say that when a limit is reached the job is cancelled.
+- Expo EAS: no documented free-plan out-of-quota message was found. Expo usage-based billing covers paid plans. Found instead: "EAS Build for free tier is temporarily disabled for iOS, please try again later." (forum reports). This is a capacity notice, not a quota, so it should not switch service by default. Decision needed: keep it out of the list, or treat it as a separate service-unavailable signal.
+- Expo EAS queue: "You have reached the concurrency limit. Build is waiting to enter the queue." (forum report). Queue delay: not measured here.
+- Codemagic build trigger (documented, not run): POST https://api.codemagic.io/builds with header x-auth-token and a JSON body naming appId and workflowId. Docs say the Builds API is a preview and may change. codemagic-cli-tools does not start builds.
