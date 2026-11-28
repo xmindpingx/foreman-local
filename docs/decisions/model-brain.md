@@ -91,3 +91,15 @@ Run: runs/dads-reminders-dark-notify-cal-bg-search-20261128-081729
 **Gate to add (G7_browser_smoke).** Serve the exported dist, open each route in headless Chromium, and fail on any uncaught exception or console error, or if #root is empty. Evidence: this run's failure would have been caught by G7 and sent back to the build loop.
 
 **Still not built.** Notifications, calendar and background tasks (the add-ons) have no implementation in this pass. They need native testing, which the gates do not cover.
+
+## Self-fix note 2: #418 hydration crash fixed by single-page output (2026-11-28)
+
+Run: runs/dads-reminders-dark-notify-cal-bg-search-20261128-081729
+
+**Bisect.** The crash happened on every route, even with a bare Slot layout and plain text, and the hello-world base build also crashed. Removing expo-sqlite did not change it. Versions checked: react and react-dom 19.2.0, react-native-web 0.21.4, expo-router 55.0.18, one copy of React.
+
+**Fix.** app.json web output changed from "static" to "single". The static export pre-rendered HTML on the server, and the browser hydrated it into a different tree (React #418). Single-page output has no server HTML to mismatch. With it, the gate passes on all routes.
+
+**Gate.** scripts/gate_browser_smoke.py (G7) loads each route in headless Chromium and fails on uncaught exceptions, console errors, or an empty #root. It caught the crash before the fix. Routes load index.html when a single-page export has no per-route file. It is not yet in run.sh.
+
+**Open.** expo-sqlite's web worker cannot resolve wa-sqlite.wasm under the dev server. The static and single exports still build. SQLite on web needs a metro config (wasm asset extension) before the web build can use the database. The native build is untested.
